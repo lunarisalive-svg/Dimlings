@@ -105,13 +105,21 @@ td.w{font-family:var(--mono);color:var(--glow);white-space:nowrap}
 #move .mrow{display:flex;gap:8px;flex-wrap:wrap;margin:8px 0}
 @media (max-width:480px){#meters{grid-template-columns:repeat(4,1fr);gap:4px}.m{padding:5px 6px}.m b{font-size:15px}.m span{font-size:9px;letter-spacing:.03em}}
 @media (prefers-reduced-motion:reduce){.bub{animation:none}#vig{transition:none}}
+
+#speak{margin:14px 0 2px}#speak h4{font:500 11px var(--mono);text-transform:uppercase;letter-spacing:.08em;color:var(--mute);margin:0 0 6px}
+.speakrow{display:flex;gap:8px;margin:8px 0 0}#speakIn{flex:1;min-width:0;background:var(--panel);border:1px solid var(--line);padding:8px 10px;min-height:44px;font-size:16px;color:var(--ink)}#speakGo{min-height:44px}
+#speakPrev{min-height:1.5em;margin:6px 0 2px;word-break:break-word}#speakPrev .ok{color:var(--ink)}#speakPrev .no{text-decoration:line-through;opacity:.6}
+#speakRes{min-height:1.2em;margin:2px 0 6px;color:var(--ink)}#speakEx{margin:4px 0 8px}
+#speakVoc{margin:6px 0 10px}#speakVoc summary{cursor:pointer;font-size:13px;color:var(--mute);padding:4px 0}#speakChips{max-height:240px;overflow-y:auto;overscroll-behavior:contain;padding-right:4px}#speakChips .grp{margin:6px 0 8px}#speakChips .grp small{display:block;color:var(--mute);font:500 11px var(--mono);margin-bottom:3px}#speakChips .chips{margin:0}#speakChips .chips button{padding:3px 9px;min-height:30px}
+#speakLog{margin:4px 0 8px}#speakLog .say{padding:7px 0;border-top:1px solid var(--line);font-size:14px;overflow-wrap:anywhere}#speakLog .say.them{color:var(--eerie)}#speakLog .say small{display:block;color:var(--mute);font:500 11px var(--mono)}
+#toast .tb{display:flex;gap:6px;flex-shrink:0}
 </style>
 <main id="app">
 <header><h1>Dimlings</h1><div id="spd" role="group" aria-label="World speed"><button data-s="1" class="on" aria-label="Normal speed">1×</button><button data-s="10" aria-label="Ten times speed">10×</button><button data-s="100" aria-label="One hundred times speed">100×</button></div><button id="bSnd" aria-label="Sound">♪</button><div id="clock" class="mono">Day 1 · dawn</div></header>
 <div id="stage">
 <canvas id="world" width="240" height="160" aria-label="A small world of glowing creatures"></canvas>
 <div id="haz" hidden></div><div id="bubbles"></div><div id="vig"></div><div id="mode" hidden><span id="modeT"></span><button id="mOk" hidden>Place</button><button id="mNo">Cancel</button></div><div id="resbar"></div><div id="wmsg" hidden></div><button id="eye" hidden><i></i>They can see you ✕</button>
-<div id="toast" hidden><span id="toastText"></span><button id="toastBtn">I'm here</button></div>
+<div id="toast" hidden><span id="toastText"></span><span class="tb"><button id="toastWords">Reply in words</button><button id="toastBtn">I'm here</button></span></div>
 <div id="quick" hidden></div>
 <div id="pan"><button data-d="n" aria-label="Look north">▲</button><button data-d="s" aria-label="Look south">▼</button><button data-d="w" aria-label="Look west">◀</button><button data-d="e" aria-label="Look east">▶</button></div><canvas id="mini" width="72" height="48" aria-label="Map of the world. Tap to look somewhere."></canvas>
 </div>
@@ -149,7 +157,20 @@ td.w{font-family:var(--mono);color:var(--glow);white-space:nowrap}
 <section id="p-census" class="panel" hidden></section>
 <section id="p-words" class="panel" hidden><div class="tblwrap"><table><thead><tr><th>Their word</th><th>Agree</th><th>You think it means</th></tr></thead><tbody id="wordRows"></tbody></table></div></section>
 <section id="p-customs" class="panel" hidden><div id="custList"></div></section>
-<section id="p-signs" class="panel" hidden></section>
+<section id="p-signs" class="panel" hidden>
+<div id="signsTop"></div>
+<form id="speak" autocomplete="off">
+<h4>Talk to them</h4>
+<p class="foot" id="speakNote">Type in English. They only understand some words, and they answer with the words they know. A struck-through word is one they will not understand.</p>
+<div class="speakrow"><input id="speakIn" maxlength="140" placeholder="Say something to them" aria-label="Say something to them" enterkeyhint="send" autocapitalize="off" autocorrect="off" spellcheck="false"><button type="submit" id="speakGo">Say it</button></div>
+<p class="mono" id="speakPrev" aria-live="off"></p>
+<p class="foot" id="speakRes" role="status"></p>
+<div id="speakLog"></div>
+<div class="chips" id="speakEx"></div>
+<details id="speakVoc" open><summary>Words they understand <span id="speakN"></span></summary><div id="speakChips"></div></details>
+</form>
+<div id="signsRest"></div>
+</section>
 <section id="p-society" class="panel" hidden></section>
 <section id="p-book" class="panel" hidden></section>
 <section id="p-works" class="panel" hidden></section>
@@ -1098,7 +1119,8 @@ function answerPetition(a){
     else if(D){all(c=>{c.faith=clamp(c.faith-.05,0,1)});S.culture+=2;msg='They decided you were something to be afraid of.'}
     else{all(c=>{c.faith=clamp(c.faith+.04,0,1)});msg='They decided you were something that cannot be named.'}
   }
-  S.lastInterp=msg;addLog('You answered '+(who?who.name:'them')+' with '+SIGNS[a].n.toLowerCase()+'. '+msg,true);
+  const how=S.sayTxt?'in words, “'+S.sayTxt+'”':'with '+SIGNS[a].n.toLowerCase();S.sayTxt='';
+  S.lastInterp=msg;addLog('You answered '+(who?who.name:'them')+' '+how+'. '+msg,true);
 }
 
 /* ---------- The Book: kept in the church, read by the priests, read aloud at every Feast ---------- */
@@ -2388,11 +2410,11 @@ function placeBub(el){const c=el._c;if(!c)return;el.style.left=clamp((c.x-cam.x)
 ui.hooks.bubble=(c,word,k)=>{
   if(!onScreen(c,16))return;
   const el=document.createElement('span');
-  el.className='bub'+(k==='you'||k==='watch'?' you':'');
-  el.textContent=fmt(word);el._c=c;
+  el.className='bub'+(k==='you'||k==='watch'||k==='eng'?' you':'')+(k==='eng'?' eng':'');
+  el.textContent=k==='eng'?word:fmt(word);el._c=c;
   placeBub(el);
   $('bubbles').appendChild(el);ui.bubbles.push(el);
-  setTimeout(()=>{el.remove();ui.bubbles=ui.bubbles.filter(e=>e!==el)},2400);
+  setTimeout(()=>{el.remove();ui.bubbles=ui.bubbles.filter(e=>e!==el)},k==='eng'?4600:2400);
 };
 ui.hooks.nav=()=>{$('tabMirror').hidden=!S.mirror};
 ui.hooks.glitch=()=>{const s=$('stage');s.classList.add('glitch');setTimeout(()=>s.classList.remove('glitch'),140)};
@@ -2428,7 +2450,7 @@ function renderPanels(tab){
       return '<div class="cust locked"><b>'+(next?cu.n:'Not yet')+'</b><div>'+(next?'Begins around culture '+cu.at+'.':'They have not thought of it.')+'</div></div>';
     }).join('');
   }
-  if(tab==='signs'){const h=signsHtml();if(h!==ui.gsig){ui.gsig=h;$('p-signs').innerHTML=h}}
+  if(tab==='signs'){const a=signsTopHtml(),b=signsRestHtml(),h=a+b;if(h!==ui.gsig){ui.gsig=h;$('signsTop').innerHTML=a;$('signsRest').innerHTML=b}}
   if(tab==='book'){const h=bookHtml();if(h!==ui.bsig){ui.bsig=h;$('p-book').innerHTML=h}}
   if(tab==='census'){const h=censusHtml();if(h!==ui.csig){ui.csig=h;$('p-census').innerHTML=h}}
   if(tab==='society'){const h=societyHtml();if(h!==ui.ssig){ui.ssig=h;$('p-society').innerHTML=h}}
@@ -2597,15 +2619,19 @@ $('p-society').onclick=e=>{
   ui.ssig='';renderPanels('society');
 };
 
-function signsHtml(){
+function signsTopHtml(){
   const p=S.petition;
   let h='<h4>Petition</h4>';
-  if(p)h+='<div class="cust"><div><b>'+esc(p.name)+'</b> '+esc(p.q)+'</div><div class="acts" style="margin:8px 0"><button data-g="a:light">Light</button><button data-g="a:dark">Dark</button><button data-g="a:silence">Silence</button></div><small class="dim">They cannot hear words from you. Light is yes. Dark is no. Silence means whatever they decide it means.</small></div>';
+  if(p)h+='<div class="cust"><div><b>'+esc(p.name)+'</b> '+esc(p.q)+'</div><div class="acts" style="margin:8px 0"><button data-g="a:light">Light</button><button data-g="a:dark">Dark</button><button data-g="a:silence">Silence</button></div><small class="dim">Light is yes. Dark is no. Silence means whatever they decide it means. Or answer in words, below'+(p.k==='who'?': tell them who you are.':'.')+'</small></div>';
   else h+='<div class="dim">No one is waiting for an answer.</div>';
-  h+='<h4>Send a sign</h4><div class="bgrid">'+Object.keys(SIGNS).map(k=>{const s=SIGNS[k],cd=S.time-S.signAt<20;return '<button data-g="s:'+k+'"'+((S.glow<s.c||cd)?' disabled':'')+'><span>'+s.n+(s.c?' ('+s.c+' glow)':'')+'</span><small>'+s.d+'</small></button>'}).join('')+'</div>';
+  return h;
+}
+function signsRestHtml(){
+  let h='<h4>Send a sign</h4><div class="bgrid">'+Object.keys(SIGNS).map(k=>{const s=SIGNS[k],cd=S.time-S.signAt<20;return '<button data-g="s:'+k+'"'+((S.glow<s.c||cd)?' disabled':'')+'><span>'+s.n+(s.c?' ('+s.c+' glow)':'')+'</span><small>'+s.d+'</small></button>'}).join('')+'</div>';
   h+='<h4>What they made of it</h4><div class="dim">'+esc(S.lastInterp||'You have not shown them anything yet.')+'</div>';
   return h;
 }
+function signsHtml(){return signsTopHtml()+signsRestHtml()}
 $('p-signs').onclick=e=>{
   const b=e.target.closest('button[data-g]');if(!b||b.disabled)return;
   const t=b.dataset.g.split(':');
@@ -4715,6 +4741,506 @@ $('sndVol').oninput=e=>{Snd.unlock();Snd.setVol(e.target.value)};
 $('sndMute').onclick=()=>{Snd.setMute(!(Snd.mute||Snd.vol<=0))};
 $('sndTest').onclick=()=>{Snd.unlock();if(Snd.mute||Snd.vol<=0)Snd.setMute(false);Snd.cue('birth',true);Snd.paint()};
 Snd.paint();
+/* ---------- Talk: a small English they understand ----------
+   The player types English. They understand only the words in EWL (more as the colony grows, plus words you repeat until they pick them up).
+   What you say is read for meaning: answers to their petitions, who you say you are (judged against how you have treated them),
+   greetings, praise and scolding, questions about how they are, and requests. They answer back using only words they know. */
+const EWL=[ // [tier, class, words]
+  [0,'self','i me my myself im am'],
+  [0,'you','you your yours we us our they them everyone'],
+  [0,'neg','not no never dont cant cannot isnt arent wont didnt wasnt'],
+  [0,'yes','yes yeah yep sure ok okay always true'],
+  [0,'doubt','maybe perhaps guess unsure'],
+  [0,'hi','hello hi hey goodnight goodbye bye welcome'],
+  [0,'thanks','thanks thank please sorry'],
+  [0,'praise','good nice well proud love loved loves lovely happy gentle warm brave clever strong trust'],
+  [0,'scold','bad stop naughty angry mean lazy'],
+  [0,'friend','friend friends kin family together same alike companion parent mother father brother sister kind'],
+  [0,'keeper','feed fed feeds feeder care cares keeper keep keeps protect protector guard helper helped give giver gave shelter safe tend provide heal'],
+  [0,'weak','lonely alone sad tired afraid scared lost miss hurt'],
+  [0,'watcher','watch watching watcher watches see sees seeing look looks looking eyes eye listen listening listener here near'],
+  [0,'dim','dimling dimlings'],
+  [0,'q','what where who when why how'],
+  [0,'req','come eat sleep rest sing wash play stay'],
+  [0,'res','wood tree trees stone stones rock rocks'],
+  [0,'act','get cut chop dig work gather bring find more'],
+  [0,'need','hungry thirsty sick'],
+  [0,'thing','food water moss pond home light dark sky moon sun star stars rain night day song little small big old young child children baby name called call one many few all go leave help cold'],
+  [1,'maker','made make makes maker creator create created built build began start started grew'],
+  [1,'ruler','master owner king queen leader boss rule ruler lord god decide command power control judge'],
+  [1,'stranger','stranger nobody unknown far away distant outside beyond other different'],
+  [1,'thing','world door edge end die dies died death dead born forever word words speak voice answer question'],
+  [2,'ruler','divine almighty holy'],
+  [2,'stranger','visitor guest'],
+  [2,'thing','book church sign signs truth lie lied liar promise promised remember forget forgot forgive secret alive'],
+  [3,'meta','player players game screen pixels pixel code program computer phone finger fingers hand hands glass window human person real reality simulation dream dreaming pretend tap taps button touch tapping']
+];
+const EW_GLUE=new Set(('a an the of to and or but if so then now still again for with from in on at by that this these those there out up down off over under into back just only also very too some any each every which '+
+  'is are was were be been being it its do does did have has had can could will would shall should may might ask asked say said says tell told know knew think thought want wants need needs like likes try let').split(' '));
+const EWI={};EWL.forEach(([t,c,ws])=>ws.split(' ').forEach(w=>{if(!EWI[w])EWI[w]={t,c}}));
+const EW_STANCE={maker:1,keeper:1,friend:1,ruler:1,watcher:1,stranger:1,weak:1,dim:1,meta:1};
+const EW_GROUPS=[['Me and you',['self','you']],['Yes, no, maybe',['yes','neg','doubt']],['Hello, thanks, praise',['hi','thanks','praise','scold']],['Who you might be',['friend','keeper','watcher','maker','ruler','stranger','dim','meta']],['How they are',['weak','need']],['Asking',['q']],['Doing',['req','act','res']],['Things',['thing','learned']]];
+const EW_EX=[[0,'hello'],[0,'how are you'],[0,'are you hungry'],[0,'what do you need'],[0,'i am your friend'],[0,'i feed you'],[0,'come here'],[0,'sing'],[0,'get wood'],[0,'get stone'],[0,'thank you'],[0,'do you trust me'],[1,'i made you'],[1,'i am the big one'],[3,'i am a player']];
+
+function vocTier(){let t=0;if(tier()>=1)t=1;if(tier()>=2||S.book)t=2;if(wallStage()>=4)t=3;return t}
+function SD(){
+  const D=S.said||(S.said={});
+  if(D.n===undefined){D.n=0;D.last=-1e9;D.log=[];D.heard={};D.lock={};D.learn={};D.bel={};D.kept=0;D.lies=0;D.vt=vocTier();D.rep=[];D.name='';D.push=null;D.cd=-1;D.truth=0;D.tk=0}
+  return D;
+}
+function cleanSay(t){return String(t||'').replace(/[^A-Za-z' ,.?!\-]/g,' ').replace(/\s+/g,' ').trim().slice(0,140)}
+// read what was typed: every word is understood, learned-from-you, glue, or noise (a word they might get later is noise today, and looks the same)
+function analyse(text){
+  const D=SD(),vt=vocTier(),raw=cleanSay(text);
+  const toks=raw.toLowerCase().replace(/'/g,'').replace(/[^a-z ]/g,' ').split(/\s+/).filter(Boolean).slice(0,30).map(w=>w.slice(0,20));
+  const T=toks.map(w=>{
+    const e=EWI[w];
+    if(e)return e.t<=vt?{w,c:e.c,ok:true}:{w,c:e.c,ok:false,lock:true};
+    if(D.learn[w])return {w,c:'learned',ok:true};
+    if(EW_GLUE.has(w))return {w,c:'glue',ok:true};
+    return {w,c:'?',ok:false};
+  });
+  const A={raw,toks,T,vt,stance:[],self:false,question:false,req:[],res:[],val:0,doubt:false,name:'',content:0,social:[]};
+  T.forEach((t,i)=>{
+    if(!t.ok)return;
+    if(t.c!=='glue')A.content++;
+    if(t.c==='self')A.self=true;
+    if(t.c==='doubt')A.doubt=true;
+    if(t.c==='hi'||t.c==='thanks'||t.c==='praise'||t.c==='scold')A.social.push(t.c);
+    if(EW_STANCE[t.c]){
+      const neg=T.slice(Math.max(0,i-3),i).some(x=>x.ok&&x.c==='neg');
+      const j=A.stance.findIndex(s=>s.k===t.c);if(j>=0)A.stance.splice(j,1);
+      A.stance.push({k:t.c,neg,i});
+    }
+    if(t.c==='req')A.req.push(t.w==='rest'?'sleep':t.w);
+    if(t.c==='res')A.res.push(/^(wood|tree|trees)$/.test(t.w)?'wood':'stone');
+  });
+  // phrases
+  T.forEach((t,i)=>{
+    const n=T[i+1],m=T[i+2];
+    if(t.w==='big'&&n&&n.w==='one'&&T[i].ok&&!A.stance.some(s=>s.k==='ruler'))A.stance.push({k:'ruler',neg:T.slice(Math.max(0,i-3),i).some(x=>x.ok&&x.c==='neg'),i});
+    if(t.w==='one'&&n&&n.w==='of'&&m&&(m.w==='you'||m.w==='us'||m.w==='them')&&!A.stance.some(s=>s.k==='friend'))A.stance.push({k:'friend',neg:false,i});
+  });
+  const f=T[0]&&T[0].w;
+  A.question=/\?\s*$/.test(raw)||(!!f&&(['are','do','is','can','will','did','have','does'].indexOf(f)>=0||(T[0].ok&&T[0].c==='q')));
+  // yes / no / praise leaning, used to answer their questions
+  let v=0;
+  T.forEach((t,i)=>{
+    if(!t.ok)return;
+    const near=T.slice(Math.max(0,i-2),i).some(x=>x.ok&&x.c==='neg'&&x.w!=='no'); // a bare "no" is an answer, not a negation
+    if(t.c==='yes'||t.c==='praise'||(t.c==='thanks'&&t.w!=='sorry'))v+=near?-1:1;
+    else if(t.c==='scold')v+=near?1:-1;
+    else if(t.c==='neg'&&(t.w==='no'||!T.slice(i+1,i+3).some(x=>x.ok&&(x.c==='yes'||x.c==='praise'||x.c==='scold'))))v-=1;
+  });
+  A.val=v;
+  // a name: "my name is ...", "call me ..."
+  for(let i=0;i<T.length&&!A.name;i++){
+    if(/^(name|named|called|call)$/.test(T[i].w)){
+      for(let j=i+1;j<Math.min(T.length,i+4);j++){const x=T[j];if(x.c==='?'&&x.w.length>=2&&x.w.length<=12){A.name=x.w;break}}
+    }
+  }
+  return A;
+}
+
+/* ---- what they take from who you say you are ---- */
+// [message, faith, opinion, joy, culture]
+const STN={
+  maker:{
+    y:['They believed it. They had wondered about that for a long time.',.04,.03,.02,3],
+    m:['They turned it over. Something made them, and they are not sure it was gentle.',.01,0,0,2],
+    n:['They did not believe you. Whoever made them would not have let them go hungry.',-.03,-.05,-.02,1],
+    d:['You said you did not make them. They began to look for who did.',-.04,-.01,-.01,3],
+    r:{y:'then why are we small',m:'who made you',n:'you did not make us. we were hungry',d:'then who made us'}},
+  keeper:{
+    y:['They believed it. They had seen the food arrive.',.03,.05,.04,1],
+    m:['They are not sure. Sometimes the food came, and sometimes it did not.',0,.01,0,1],
+    n:['They did not believe you. They remember being hungry while you were looking.',-.03,-.06,-.03,1],
+    d:['You said you do not look after them. They wrote it down.',-.02,-.05,-.02,1],
+    r:{y:'thank you for the water',m:'yes. and then we are hungry again',n:'you said you keep us. we were hungry',d:'then who keeps us'}},
+  friend:{
+    y:['They believed it. It was what they had hoped.',.03,.06,.05,1],
+    m:['They want it to be true. They are waiting to see.',.01,.02,.01,1],
+    n:['They did not believe you. A friend would not have let them hurt.',-.02,-.07,-.03,1],
+    d:['You said you are not their friend. They did not argue. They went quiet.',-.02,-.08,-.04,0],
+    r:{y:'then stay',m:'are you our friend',n:'friends do not leave us hungry',d:'then what are you'}},
+  ruler:{
+    y:['They believed it. They bowed a little, without being told to.',.05,-.02,-.03,2],
+    m:['They are not sure you rule them. They are not sure you do not.',.01,0,0,1],
+    n:['They did not believe you. You have mostly left them to decide for themselves.',-.02,-.04,-.01,1],
+    d:['You said you are not the one in charge. Some of them were relieved.',0,.04,.03,1],
+    r:{y:'what do you want',m:'are you the big one',n:'you let us go',d:'then we can go'}},
+  watcher:{
+    y:['They already knew. They have felt it for a long time.',.02,0,0,2],
+    m:['They already knew. They have felt it for a long time.',.02,0,0,2],
+    n:['They already knew. They have felt it for a long time.',.02,0,0,2],
+    d:['You said you are not watching. They did not believe that either.',0,-.02,0,2],
+    r:{y:'we know you are there',m:'we know you are there',n:'we know you are there',d:'we think you are'}},
+  stranger:{
+    y:['They listened. It is hard to be afraid of someone who says they are nobody.',-.02,.03,.02,1],
+    m:['They listened. It is hard to be afraid of someone who says they are nobody.',-.02,.03,.02,1],
+    n:['They listened. It is hard to be afraid of someone who says they are nobody.',-.02,.03,.02,1],
+    d:['You said you are not far away. They looked around for you.',0,0,0,1],
+    r:{y:'where are you',m:'where are you',n:'where are you',d:'are you near'}},
+  weak:{
+    y:['They did not know what to do with that. They came closer, and stayed.',0,.07,.06,1],
+    m:['They did not know what to do with that. They came closer, and stayed.',0,.07,.06,1],
+    n:['They did not know what to do with that. They came closer, and stayed.',0,.07,.06,1],
+    d:['You said you are not afraid. They believed you, and were a little less afraid themselves.',0,.02,.04,0],
+    r:{y:'we are here. we are with you',m:'we are here. we are with you',n:'we are here. we are with you',d:'good'}},
+  dim:{
+    y:['They laughed, and then stopped. You are too large.',-.02,-.01,.02,1],
+    m:['They laughed, and then stopped. You are too large.',-.02,-.01,.02,1],
+    n:['They laughed, and then stopped. You are too large.',-.02,-.01,.02,1],
+    d:['You said you are not one of them. They agreed.',0,0,0,0],
+    r:{y:'you are not small',m:'you are not small',n:'you are not small',d:'no'}},
+  meta:{
+    y:['They did not answer. They did not move. They were all looking at the same place.',0,.02,0,10],
+    m:['They did not answer. They did not move. They were all looking at the same place.',0,.02,0,10],
+    n:['They did not answer. They did not move. They were all looking at the same place.',0,.02,0,10],
+    d:['You said you are not behind the glass. They did not believe that.',0,0,0,4],
+    r:{y:'we thought so',m:'we thought so',n:'we thought so',d:'is it real out there'}}
+};
+function fitOf(k,P){
+  switch(k){
+    case 'maker':return .3+regard()*.5-P.neglect*.5;
+    case 'keeper':return P.tender*1.3-P.neglect-P.ruthless*.8;
+    case 'friend':return P.tender+P.comfort*.4-P.ruthless*1.2-P.neglect*.6;
+    case 'ruler':return P.ctrl*.9+P.ruthless*.6-P.indep*.4;
+    case 'watcher':case 'meta':return .6;
+    case 'weak':return .5;
+    case 'dim':return -.5;
+  }
+  return 0;
+}
+const cdW=()=>clamp((S.time-SD().last)/45,.15,1); // saying the same kind of thing again and again counts for less
+function applyStance(r,w,wg,eff){
+  const D=SD(),P=profile(),k=r.k,T=STN[k];if(!T)return null;
+  const fit=fitOf(k,P),kind=r.neg?'d':fit>.25?'y':fit<-.25?'n':'m',row=T[kind];
+  if(eff){
+    S.cr.forEach(c=>{c.faith=clamp(c.faith+row[1]*w*wg,0,1);opin(c,row[2]*w*wg);c.joy=clamp(c.joy+row[3]*w*wg,0,1)});
+    S.culture+=row[4]*w*wg;
+    D.bel[k]=clamp((D.bel[k]||0)+(kind==='y'?.3:kind==='n'?-.3:kind==='d'?-.1:.05)*w,-1,1);
+    if(kind==='y'&&(k==='keeper'||k==='friend'||k==='maker'))D.kept++;
+    if(kind==='n'&&(k==='keeper'||k==='friend'))D.lies++;
+  }
+  let msg=row[0],eerie=false;
+  if(eff&&k==='weak'&&kind==='y'&&D.cd!==S.day){D.cd=S.day;S.glow+=2;msg+=' One of them left a small flat stone where you could see it.'}
+  if(eff&&k==='watcher'&&wallStage()>=2){eerie=true;const c=awake();if(c)stareAt(c,4)}
+  if(eff&&k==='meta'&&kind==='y'){
+    eerie=true;D.truth++;
+    if(D.truth===1){syncOn();showMsg('we thought so');discover('truth')}
+  }
+  return {k,kind,msg,reply:T.r[kind],eerie};
+}
+
+/* ---- their answers: delivered a little later, as bubbles and in the log ---- */
+function queueReply(txt,delay,o){
+  const D=SD();if(!txt||!S.cr.length)return;
+  if(D.rep.length>=3)D.rep.shift();
+  D.rep.push({t:S.time+delay,txt,who:(o&&o.who)||0,e:(o&&o.eerie)?1:0});
+}
+function esay(c,txt){ui.hooks.bubble&&ui.hooks.bubble(c,txt,'eng')}
+function deliver(r){
+  const D=SD(),cs=S.cr.filter(c=>c.state!=='sleep'&&c.age>=ADULT*.6),on=cs.filter(c=>onScreen(c,14));
+  const pw=r.who&&byId(r.who);
+  let c=(pw&&pw.state!=='sleep')?pw:(on.length?pick(on):cs.length?pick(cs):null);
+  const asleep=!c;if(!c)c=S.cr.length?pick(S.cr):null;if(!c)return;
+  if(!asleep)stareAt(c,3.5);
+  esay(c,r.txt);
+  D.log.push({d:S.day+1,who:c.name,t:r.txt,p:0});if(D.log.length>30)D.log.shift();
+  addLog(c.name+(asleep?' mumbled in their sleep, in your words: “':' said, in your words: “')+r.txt+'”',!!r.e,'social');
+  discover('heard');
+  ui.hooks.said&&ui.hooks.said();
+}
+
+/* ---- the colony's state, for when you ask ---- */
+function moodNow(){
+  const n=S.cr.length||1,avg=f=>S.cr.reduce((a,c)=>a+(c[f]===undefined?.5:c[f]),0)/n,frac=f=>S.cr.filter(f).length/n;
+  return {n,joy:avg('joy'),hungry:frac(c=>c.food<.35),thirsty:frac(c=>c.water<.35),sick:frac(c=>c.sick>0),tired:frac(c=>c.energy<.3),lonely:frac(c=>c.soc!==undefined&&c.soc<.25)};
+}
+function needNow(){
+  const M=moodNow(),lb=laborNeed();
+  if(S.granary<4||M.hungry>.2)return 'food';
+  if(M.thirsty>.2||S.pond<.15)return 'water';
+  if(M.sick>.1)return 'help';
+  if(S.b.filter(b=>b.t==='hut').length*4<S.cr.length)return 'home';
+  if(lb.wood>.6)return 'wood';
+  if(lb.stone>.5)return 'stone';
+  return '';
+}
+function answerQ(A){
+  const M=moodNow(),ws=A.T.filter(t=>t.ok).map(t=>t.w),has=x=>ws.indexOf(x)>=0;
+  const topics=[['hungry',M.hungry>.15],['thirsty',M.thirsty>.15],['sick',M.sick>.05],['hurt',M.sick>.05],['tired',M.tired>.2],['sad',M.joy<.4],['happy',M.joy>.55],['afraid',S.storm>0||(S.gloom||0)>.3],['scared',S.storm>0||(S.gloom||0)>.3],['lonely',M.lonely>.25],['alone',M.lonely>.25]];
+  for(const [w,yes] of topics)if(has(w))return {txt:yes?'yes. we are '+w:'no. we are not '+w};
+  if(has('how')&&(has('you')||has('we')||has('are'))&&!has('hungry')){
+    const w=M.hungry>.25?'hungry':M.thirsty>.25?'thirsty':M.sick>.1?'sick':M.tired>.3?'tired':M.joy<.35?'sad':'good';
+    return {txt:'we are '+w};
+  }
+  if(has('what')&&(has('need')||has('want'))){const k=needNow();return {txt:k?'we need '+k:'we are good'}}
+  if((has('who')&&(has('you')||has('we')))||(has('what')&&has('are')&&has('you'))){return {txt:'we are the dimlings. you are the big one'}}
+  if((has('what')||has('where'))&&(has('outside')||has('beyond')||has('far')||has('other'))){return {txt:'we do not know. do you',eerie:true}}
+  if((has('love')||has('loves')||has('trust')||has('like'))&&(has('me')||has('i'))){const r=regard();return {txt:r>.25?'yes':r<-.25?'no':'maybe'}}
+  if(has('where')&&has('you')){return {txt:'here. we are here'}}
+  return {txt:'we do not know'};
+}
+
+/* ---- requests ---- */
+const heedP=c=>clamp(.3+.45*(c.op||0)+.35*(c.faith-.4)+(c.joy-.5)*.2-(c.age<ADULT*.5?.15:0),.05,.95);
+function heedGo(kind){
+  const D=SD(),aw=S.cr.filter(c=>c.state!=='sleep');
+  if(kind==='sing'){
+    if(S.time-S.lastSing<20)return {msg:'They have only just sung.',n:0,t:0};
+    const b=$('bSing');if(b&&b.onclick)b.onclick();
+    return {msg:'They sang.',n:aw.length,t:aw.length};
+  }
+  if(kind==='stay'){
+    const lv=S.cr.filter(c=>c.want==='leave'&&c.age>=ADULT).slice(0,2);
+    lv.forEach(c=>askStay(c));
+    return {msg:lv.length?'You asked them to stay.':'Nobody wants to go.',n:lv.length,t:lv.length};
+  }
+  if(kind==='wood'||kind==='stone'){
+    const avg=aw.length?aw.reduce((a,c)=>a+heedP(c),0)/aw.length:.3;
+    D.push={k:kind,s:.2+avg*.5,until:S.time+300};
+    return {msg:'Some of them will go and get '+kind+'. It will take a little while.',n:1,t:1,push:1};
+  }
+  let cand=aw,n=0,t=0,sh=0;
+  if(kind==='eat')cand=aw.filter(c=>c.food<.8);
+  else if(kind==='sleep')cand=aw.filter(c=>c.energy<.9);
+  else if(kind==='wash')cand=aw.filter(c=>c.clean!==undefined&&c.clean<.8);
+  else if(kind==='play')cand=aw.filter(c=>c.fun!==undefined&&c.fun<.9);
+  cand.forEach(c=>{
+    t++;
+    if(R()>=heedP(c)){if(sh<2&&c.tr){sh++;emote(c,'sweat',1.8)}return}
+    if(kind==='come'){go(c,cam.x+VW/2+rnd(-34,34),cam.y+VH*.62+rnd(-10,12));c.state='wander';c.t=6;c.joy=clamp(c.joy+.02,0,1);n++}
+    else if(kind==='eat'){
+      if(S.foods.length){const f=nearest(S.foods,c);if(dist(f,c)<90){c.tid=f.id;go(c,f.x,f.y);c.state='toFood';c.t=12;n++;return}}
+      if(S.granary>=.5){const hp=homePt();go(c,hp.x+rnd(-6,6),hp.y+rnd(-2,4));c.state='toGranary';c.t=14;n++}
+    }else if(kind==='sleep'){
+      const h=nearest(S.b.filter(b=>b.t==='hut'),c);if(h)go(c,h.x+rnd(-3,3),h.y+5);
+      c.state='toRest';c.t=8;n++;
+    }else if(kind==='wash'){
+      const bh=nearest(S.b.filter(b=>b.t==='bath'),c);
+      if(bh){go(c,bh.x+rnd(-3,3),bh.y+6);c.state='toWash';c.t=14;n++}
+      else if(S.pond>.1){const wp=waterPt(c);go(c,wp.x,wp.y);c.state='toWash';c.t=14;n++}
+    }else if(kind==='play'){
+      const pg=nearest(S.b.filter(b=>b.t==='play'),c);
+      if(pg)go(c,pg.x+rnd(-8,8),pg.y+rnd(2,8));
+      else{const pal=nearest(S.cr.filter(o=>o!==c&&o.state!=='sleep'),c);if(pal)go(c,pal.x+rnd(-5,5),pal.y+rnd(-3,3))}
+      c.state='toPlay';c.t=12;n++;
+    }
+  });
+  const none={come:'Nobody was awake.',eat:'Nobody was hungry.',sleep:'Nobody was tired.',wash:'Everybody was already clean.',play:'Nobody needed to play.'}[kind];
+  const msg=!t?none:n>=t?'They did, all of them.':n>=t/2?'Most of them did.':n>0?'Some of them did.':'Nobody did. They looked at each other.';
+  return {msg,n,t};
+}
+// getting wood and stone: the shortage you point at pulls harder on whoever can go
+{const _ln=laborNeed;laborNeed=function(){
+  const L=_ln(),D=S.said;
+  if(!D||!D.push||S.time>=D.push.until)return L;
+  const o=Object.assign({},L);o[D.push.k]=Math.min(1,(o[D.push.k]||0)+D.push.s);return o;
+}}
+
+/* ---- the whole of a message ---- */
+function teachYouName(w){S.taught=w;S.concepts.you=1;S.cr.forEach(c=>{if(!c.lex.you||R()<.6)c.lex.you=w});S.culture+=1}
+function commitHeard(A){
+  const D=SD(),seen={};
+  A.T.forEach(t=>{
+    if(seen[t.w])return;seen[t.w]=1;
+    if(t.c==='?'&&t.w.length>=3&&t.w.length<=14&&t.w!==A.name){
+      if(D.heard[t.w]!==undefined||Object.keys(D.heard).length<80)D.heard[t.w]=(D.heard[t.w]||0)+1;
+      if(D.heard[t.w]>=3&&Object.keys(D.learn).length<40){
+        D.learn[t.w]=1;delete D.heard[t.w];
+        const c=awake();
+        addLog('They have started to understand “'+t.w+'”. You have said it often enough. They use it mostly correctly.',false,'social');
+        if(c)esay(c,t.w);
+      }
+    }else if(t.lock&&Object.keys(D.lock).length<40)D.lock[t.w]=(D.lock[t.w]||0)+1;
+  });
+}
+function speak(text){
+  const D=SD(),A=analyse(text);
+  if(!A.raw)return {ok:false,empty:true,msg:'Type something first.'};
+  if(!S.cr.length)return {ok:false,msg:'There is nobody left to hear you.'};
+  commitHeard(A);
+  const w=cdW(),parts=[],P0=S.petition;let kind='h',eerie=false,answered=false,rep=null;
+  D.n++;pl('told');
+  const entry={d:S.day+1,t:A.raw,p:1,r:'x',m:''};
+  // nothing they understood
+  if(!A.content){
+    entry.m='They did not understand any of that. A few of them tilted their heads.';
+    S.cr.filter(c=>c.state!=='sleep').slice(0,2).forEach(c=>emote(c,'q',2.2));
+    D.last=S.time;D.log.push(entry);if(D.log.length>30)D.log.shift();
+    addLog('You said: “'+A.raw+'”. '+entry.m,false,'social');
+    return {ok:true,understood:false,msg:entry.m};
+  }
+  discover('spoke');
+  // 1) an open petition
+  if(P0&&P0.k==='who'&&A.stance.length){
+    S.petition=null;pl('answered');pl('ans_words');
+    const res=A.stance.slice(0,2).map((s,i)=>applyStance(s,w,i?.4:.7,true));
+    res.forEach(r=>{if(r){parts.push(r.msg);eerie=eerie||r.eerie}});
+    kind=res[0].kind;rep={txt:res[0].reply,delay:rnd(10,22),who:P0.who,eerie};
+    S.lastInterp='You answered '+P0.name+' in words: “'+A.raw+'”. '+parts.join(' ');
+    answered=true;
+  }else if(P0&&P0.k!=='who'&&(A.val!==0||A.doubt)){
+    S.sayTxt=A.raw;answerPetition(A.val>0?'light':A.val<0?'dark':'silence');S.sayTxt='';S.sign=null;
+    pl('ans_words');parts.push(S.lastInterp||'They heard you.');kind='y';answered=true;
+    rep={txt:A.val>0?'yes':A.val<0?'no':'maybe',delay:rnd(2,4),who:P0.who};
+  }
+  // 2) the question toast: "are you still there?"
+  if(!answered&&S.asked&&(A.T.some(t=>t.ok&&(t.c==='yes'||t.c==='hi'||t.w==='here'||t.w==='am'||t.w==='i')))){
+    const b=$('toastBtn');if(b&&b.onclick)b.onclick();else S.asked=0;
+    parts.push('They were waiting for that.');answered=true;kind='y';rep=rep||{txt:'we know you are there',delay:rnd(3,6)};
+  }
+  // 3) everything else in the message
+  const isQ=A.question&&!answered;
+  if(!answered){
+    if(A.stance.length&&(A.self||(P0&&P0.k==='who'))&&!isQ){
+      const res=A.stance.slice(0,2).map((s,i)=>applyStance(s,w*.7,i?.4:.7,true));
+      res.forEach(r=>{if(r){parts.push(r.msg);eerie=eerie||r.eerie}});
+      if(res[0]){kind=res[0].kind;rep=rep||{txt:res[0].reply,delay:rnd(10,22),eerie}}
+      if(P0&&P0.k==='who')parts.push('They are still waiting for you to answer them properly.');
+    }
+  }
+  if(A.social.length&&!isQ&&!answered){
+    const s=A.social[0],e={hi:[.04,.01,'They looked up, all at once. A few of them waved.','hello. hello'],thanks:[.04,.03,'They did not know what you were thanking them for. They were glad anyway.',A.T.some(t=>t.w==='sorry')?'it is good':'you are welcome'],praise:[.05,.03,'They stood a little taller.','thank you'],scold:[-.06,-.04,'They went quiet. A few of them looked at the ground.','sorry']}[s];
+    if(A.stance.length===0||s==='scold'){
+      S.cr.forEach(c=>{c.joy=clamp(c.joy+e[0]*w,0,1);opin(c,e[1]*w)});S.culture+=.5*w;
+      parts.push(e[2]);rep=rep||{txt:e[3],delay:rnd(2,4)};
+      if(kind==='h')kind=s==='scold'?'n':'y';
+    }
+  }
+  if(isQ){
+    const q=answerQ(A);parts.push('They heard the question.');
+    rep={txt:q.txt,delay:rnd(2,4),eerie:!!q.eerie};if(q.eerie)eerie=true;
+  }
+  if(!isQ&&!answered){
+    const rq=A.req.length?A.req[0]:A.res.length?A.res[0]:'';
+    if(rq&&(!A.stance.length||!A.self)){
+      const h=heedGo(rq);parts.push(h.msg);
+      if(!h.push&&h.t)rep=rep||{txt:h.n>=h.t*.7?'yes':h.n>0?'some. not all':'no',delay:rnd(2,4)};
+      else if(h.push)rep=rep||{txt:'we will get '+rq,delay:rnd(2,4)};
+      if(kind==='h')kind='y';
+    }
+  }
+  if(A.name&&!D.name){
+    D.name=A.name;teachYouName(A.name);
+    parts.push('They tried to say “'+A.name+'”. It came out a little wrong. It is now their word for you.');
+    rep=rep||{txt:A.name,delay:rnd(4,8)};
+  }
+  if(!parts.length){
+    parts.push(A.val>0?'They liked the sound of that, though they did not know what to do with it.':'They understood the words, but not what you wanted from them.');
+    rep=rep||null;
+  }
+  const msg=parts.join(' ');
+  entry.r=kind;entry.m=msg;D.last=S.time;D.log.push(entry);if(D.log.length>30)D.log.shift();
+  addLog('You said: “'+A.raw+'”. '+msg,eerie,'social');
+  if(rep)queueReply(rep.txt,rep.delay,rep);
+  ui.hooks.said&&ui.hooks.said();
+  return {ok:true,understood:true,msg,kind,answered};
+}
+
+/* ---- upkeep: their replies, and the words they grow into ---- */
+function speakTick(dt){
+  const D=S.said;if(!D||D.n===undefined)return;
+  D.tk=(D.tk||0)+dt;if(D.tk<1)return;D.tk=0;
+  if(D.rep.length&&S.time>=D.rep[0].t)deliver(D.rep.shift());
+  const vt=vocTier();
+  if(vt>D.vt){
+    const got=Object.keys(D.lock).filter(w=>EWI[w]&&EWI[w].t<=vt&&EWI[w].t>D.vt);
+    D.vt=vt;
+    if(got.length){
+      const w=pick(got),c=awake();got.forEach(x=>delete D.lock[x]);
+      if(c){stareAt(c,5);esay(c,w)}
+      addLog((c?c.name:'One of them')+' stopped and said “'+w+'”. You said that once, a long time ago. They have worked out what it means.',true,'social');
+    }else addLog('They have learned more of your words.',false,'social');
+    ui.hooks.said&&ui.hooks.said();
+  }
+}
+{const _pt=petitionTick;petitionTick=function(dt){_pt(dt);speakTick(dt)}}
+
+/* ---- they remember: the Book, the wall, the Mirror, discoveries ---- */
+BOOK.said={t:"The Book of What Was Said",when:()=>!!(S.said&&S.said.n>=3&&(S.said.log||[]).some(x=>x.p)),v:()=>{
+  const D=S.said,a=['The Big One did not speak as a voice speaks. The Big One spoke in small words, and the lights kept every one.'];
+  (D.log||[]).filter(x=>x.p&&x.r!=='x').slice(-6).forEach(x=>a.push('The Big One said: “'+x.t+'” '+({y:'And the lights believed it.',n:'And the lights remembered otherwise, and wrote that down too.',m:'And the lights did not know what to make of it.',d:'And the lights asked who, then.'}[x.r]||'And the lights listened.')));
+  a.push('The words of the Big One are few. Say them back to one another when the water is low.');
+  return a}};
+BOOKORDER.push('said');
+WALL.push({id:'said',s:3,ok(){return !!(S.said&&(S.said.log||[]).some(x=>x.p&&x.r!=='x'))},run(){
+  const c=awake();if(!c)return false;
+  const l=pick(S.said.log.filter(x=>x.p&&x.r!=='x'));stareAt(c,6);esay(c,l.t.split(' ').slice(0,6).join(' '));
+  addLog(c.name+' said something you told them once, to nobody: “'+l.t+'”',true);return true}});
+{const _por=portrait;portrait=function(P){
+  const a=_por(P),D=S.said;
+  if(D&&D.n>0){
+    if(D.lies>=2)a.unshift('You told them what you were. Then they checked.');
+    else if(D.kept>=2&&D.lies===0)a.push('What you told them about yourself and what you did have not disagreed yet. They are watching to see how long that lasts.');
+  }
+  return a}}
+DISC.push({k:'spoke',n:'Words',x:'They understood something you typed.',h:'They might understand some of what you say.',t:()=>false},
+  {k:'heard',n:'An answer',x:'They answered you in your own words.',h:'Words might come back.',t:()=>false},
+  {k:'truth',n:'The truth',x:'You told them what you are. They had suspected.',h:'Some things can only be said once they are ready.',t:()=>false});
+DISC.forEach(d=>{DISCI[d.k]=d});
+MIG.push({to:8,fn:()=>{SD()}});
+
+/* ---- the Talk panel ---- */
+function speakChipsHtml(){
+  const D=SD(),vt=vocTier(),by={};
+  EWL.forEach(([t,c,ws])=>{if(t<=vt)(by[c]=by[c]||[]).push(...ws.split(' '))});
+  by.learned=Object.keys(D.learn);
+  let n=0,h='';
+  EW_GROUPS.forEach(([label,cs])=>{
+    const ws=[];cs.forEach(c=>(by[c]||[]).forEach(w=>{if(ws.indexOf(w)<0)ws.push(w)}));
+    if(!ws.length)return;n+=ws.length;
+    h+='<div class="grp"><small>'+esc(label)+'</small><div class="chips">'+ws.map(w=>'<button type="button" data-w="'+esc(w)+'">'+esc(w)+'</button>').join('')+'</div></div>';
+  });
+  return {h,n};
+}
+function speakExamples(){
+  const vt=vocTier();
+  return EW_EX.filter(e=>e[0]<=vt).map(e=>'<button type="button" data-x="'+esc(e[1])+'">'+esc(e[1])+'</button>').join('');
+}
+function speakPaint(){
+  const D=SD(),el=$('speakLog');if(!el)return;
+  const sig=D.log.length+':'+D.vt+':'+Object.keys(D.learn).length+':'+(S.petition?S.petition.k:'')+':'+(D.log.length?D.log[D.log.length-1].t:'');
+  if(sig===ui.spSig)return;ui.spSig=sig;
+  const rows=D.log.slice(-4).reverse();
+  el.innerHTML=rows.length?rows.map(x=>x.p?'<div class="say"><small>Day '+x.d+' · you</small>“'+esc(x.t)+'”'+(x.m?'<small>'+esc(x.m)+'</small>':'')+'</div>':'<div class="say them"><small>Day '+x.d+' · '+esc(x.who||'them')+'</small>“'+esc(x.t)+'”</div>').join(''):'<div class="dim">You have not spoken to them yet. Try “hello”.</div>';
+  const c=speakChipsHtml();$('speakChips').innerHTML=c.h;$('speakN').textContent='('+c.n+')';
+  $('speakEx').innerHTML=speakExamples();
+  const pi=$('speakIn');if(pi)pi.placeholder=S.petition?(S.petition.k==='who'?'Tell them who you are':'Answer them in words'):'Say something to them';
+}
+function speakPreview(){
+  const el=$('speakPrev'),inp=$('speakIn');if(!el||!inp)return;
+  el.textContent='';
+  const v=String(inp.value||'');if(!v.trim())return;
+  const A=analyse(v);
+  A.T.forEach((t,i)=>{if(i)el.appendChild(document.createTextNode(' '));const s=document.createElement('span');s.textContent=t.w;s.className=t.ok?'ok':'no';el.appendChild(s)});
+}
+ui.hooks.said=()=>{ui.spSig='';ui.gsig='';if(typeof tab!=='undefined'&&tab==='signs')renderPanels('signs')};
+{const _rp=renderPanels;renderPanels=function(t){_rp(t);if(t==='signs')speakPaint()}}
+$('speak').onsubmit=e=>{
+  e.preventDefault();
+  const inp=$('speakIn'),r=speak(inp.value);
+  $('speakRes').textContent=r.msg;
+  if(!r.empty)inp.value='';
+  speakPreview();ui.spSig='';ui.gsig='';renderPanels('signs');
+};
+$('speakIn').oninput=speakPreview;
+$('speakChips').onclick=e=>{
+  const b=e.target.closest('button[data-w]');if(!b)return;
+  const i=$('speakIn');i.value=((i.value&&!/\s$/.test(i.value)?i.value+' ':i.value)+b.dataset.w+' ').slice(0,140);i.focus();speakPreview();
+};
+$('speakEx').onclick=e=>{
+  const b=e.target.closest('button[data-x]');if(!b)return;
+  const i=$('speakIn');i.value=b.dataset.x;i.focus();speakPreview();
+};
+$('toastWords').onclick=()=>{
+  const b=document.querySelector('nav button[data-t="signs"]');if(b)b.click();
+  const i=$('speakIn');i.value='i am here';speakPreview();
+  const f=$('speak');if(f&&f.scrollIntoView)try{f.scrollIntoView({block:'nearest',behavior:'smooth'})}catch(e){}
+  i.focus();
+};
 
 let dbDoc=null,lastDb=0,dbBusy=false,hiddenAt=0,buildSig='';
 async function initDb(){
@@ -4750,7 +5276,7 @@ function updateMeters(){
   const p=phase(),per=p<.1?'dawn':p<.6?'day':p<.75?'dusk':p<.95?'night':'dawn';
   $('clock').textContent='Day '+(S.day+1)+' · '+per+' · '+['stirring','gathering','devoted','attentive'][tier()]+(S.feast?' · Feast':'')+(ui.speed>1?' · ×'+ui.speed:'')+(S.weather!=='clear'?' · '+WEATHER[S.weather].n:'')+(tempWord(S.temp===undefined?.5:S.temp)!=='mild'?' · '+tempWord(S.temp):'');
   $('vig').style.opacity=(S.attn*.8).toFixed(2);
-  const sb=document.querySelector('nav button[data-t="signs"]');if(sb)sb.textContent=S.petition?'Signs •':'Signs';
+  const sb=document.querySelector('nav button[data-t="signs"]');if(sb)sb.textContent=S.petition?'Talk •':'Talk';
   $('bSing').disabled=S.time-S.lastSing<20;updateEyes();
   $('bProt').disabled=!ui.protect&&(S.glow<12||S.time-(S.protAt===undefined?-999:S.protAt)<10);$('bProtT').textContent=ui.protect?'Tap where to protect':'Protect';
   $('bProt').classList.toggle('on',!!ui.protect);$('expBar').hidden=!S.exp;if(S.exp)$('expBar').textContent=expLabel();
