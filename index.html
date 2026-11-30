@@ -322,9 +322,7 @@ function think(c){
     if(S.granary>=.5){const hp=homePt();go(c,hp.x+rnd(-6,6),hp.y+rnd(-2,4));c.state='toGranary';c.t=14;return}
   }
   if(c.energy<.2||(night&&(c.energy<.75||law('curfew')))){
-    const h=nearest(S.b.filter(b=>b.t==='hut'),c);
-    if(h)go(c,h.x+rnd(-3,3),h.y+5);
-    c.state='toRest';c.t=8;return;
+    goRest(c);return;
   }
   if(c.food<.55){
     if(S.foods.length){const f=nearest(S.foods,c);if(dist(f,c)<45){c.tid=f.id;go(c,f.x,f.y);c.state='toFood';c.t=12;return}}
@@ -367,7 +365,7 @@ function arrive(c){
     const i=S.foods.findIndex(f=>f.id===c.tid);
     if(i>=0){const f=S.foods[i];S.foods.splice(i,1);c.food=clamp(c.food+.5,0,1);const fav=f.k===c.pf;c.joy=clamp(c.joy+(fav?.22:.1),0,1);remember(c,'food',c.x,c.y,fav?.6:.4);if(f.by==='you'){c.mm.fed++;opin(c,fav?.035:.02);remember(c,'hand',c.x,c.y,.5)}if(fav&&R()<.3)emote(c,'heart');if(R()<.5)say(c,'food')}
     c.state='idle';c.t=rnd(1,3);
-  }else if(c.state==='toRest'){c.state='sleep';c.t=0}
+  }else if(c.state==='toRest'){enterRest(c)}
   else if(c.state==='toTalk'){
     const o=S.cr.find(x=>x.id===c.tid);
     if(o&&dist(o,c)<18)talk(c,o);
@@ -385,7 +383,7 @@ function update(c,dt){
   c.age+=dt;careUpdate(c,dt);needsUpdate(c,dt);
   c.food=clamp(c.food-dt*.006*(c.age<ADULT?.6:1)*drainF(c),0,1); // little ones eat less
   c.water=clamp((c.water===undefined?.8:c.water)-dt*.007*(S.weather==='heat'?1.5:1)*(c.age<ADULT?.6:1)*drainF(c),0,1);
-  c.energy=clamp(c.energy-(c.state==='sleep'?-.03:.005*drainF(c))*dt,0,1);
+  c.energy=clamp(c.energy-(c.state==='sleep'?-.03*(c.in?1.15:1):.005*drainF(c))*dt,0,1);
   const tgt=clamp(.42+(c.food>.5?.18:-.2)+(c.energy>.3?.08:-.18)+(S.b.some(b=>b.t==='hut')?.08:0)-(c.sick>0?.35:0)-(S.gloom||0)-(c.want==='leave'&&!S.b.some(b=>b.t==='window')?.12:0)+.12*((c.faith===undefined?.5:c.faith)-.5)+(c.spouse?.06+(code('wed')?.04:0):0)+(S.feast?.25:0)+(code('honor')&&c.age>=ELDER?.1:0)+(law('curfew')?-.03:0)+(law('work')?-.04:0)+(law('tithe')?-.02:0)+(law('ration')?.03:0)+(c.water>.5?.04:-.15)+careMood(c)+needMood(c),0,1);
   c.joy=clamp(c.joy+(tgt-c.joy)*dt*.06,0,1);
   if(c.imm>0)c.imm-=dt; // those who have just recovered cannot catch it again for a while, so a crowded colony gets a wave of sickness, not a permanent one
@@ -406,7 +404,7 @@ function update(c,dt){
   }
   if(c.want==='stay'&&c.state==='hold')c.g+=dt*.03;
   if(c.state==='sleep'){
-    if((c.energy>.97&&!isNight())||c.food<.12||c.water<.12){c.state='idle';c.t=0}
+    if((c.energy>.97&&!isNight())||c.food<.12||c.water<.12){c.state='idle';c.t=0;c.in=0}
     return;
   }
   if(lakeUpdate(c,dt))return;
@@ -478,7 +476,7 @@ function stayerBuild(instant){
   const can=(q,m)=>matOK(q)||(!canBuild(q)&&S.glow>=BUILD[q].c*m);
   let k=null,gift=false;
   if(!n('garden')&&S.time>120){k='garden';gift=true}
-  else if(S.cr.length>=popCap()-1&&can('hut',1.5))k='hut';
+  else if((S.cr.length>=popCap()-1||(S.cr.length>=3&&bedShort()>0))&&can('hut',1.5))k='hut';
   else if(n('garden')<Math.max(2,Math.ceil(S.cr.length/5))&&can('garden',1.5))k='garden';
   else if(S.cr.length>10&&n('granary')<Math.floor(S.cr.length/12)&&can('granary',1.5))k='granary';
   else if(!n('shrine')&&can('shrine',1.5))k='shrine';
@@ -493,7 +491,7 @@ function stayerBuild(instant){
     else if(pp>=9&&n('slide')<1+Math.floor(pp/50)&&aff('slide'))k='slide';
     else if(pp>=11&&n('dock')<1+Math.floor(pp/60)&&aff('dock'))k='dock';
     else if(pp>=18&&!n('board')&&aff('board'))k='board';
-    else if(pp>=popCap()-2&&aff('house'))k='house';
+    else if((pp>=popCap()-2||bedShort()>=6)&&aff('house'))k='house';
     else if(pp>=10&&!n('workshop')&&aff('workshop'))k='workshop';
     else if(pp>=15&&!n('research')&&aff('research'))k='research';
     else if(n('clinic')<Math.floor(pp/25)+(pp>=12?1:0)&&aff('clinic'))k='clinic';
@@ -542,8 +540,8 @@ function badEvent(kind){
   if(kind==='blight'){S.blight=100;S.foods=[];S.foodStock=Math.min(S.foodStock,1);up(.15);addLog('The moss turned grey overnight. Nothing is growing and the food is going bad.',true)}
   else if(kind==='storm'){
     S.storm=25;up(.15);addLog('A storm came in off the edge of the world.',true);
-    const huts=S.b.filter(b=>b.t==='hut');
-    S.cr.forEach(c=>{const h=nearest(huts,c);const zs=zoneAt(c);if(h&&dist(h,c)<90){go(c,h.x,h.y+5);c.state='toRest';c.t=8}else if(zs&&zs.k==='safe'){c.joy=clamp(c.joy+.02,0,1)}else{c.hp-=.25;c.joy=clamp(c.joy-.2,0,1);remember(c,'fright',c.x,c.y,-.7);c.sf=clamp((c.sf||.6)-.3,0,1)}});
+    const huts=homesNow();
+    S.cr.forEach(c=>{const bh=bedHome(c),h=bh&&dist(bh,c)<120?bh:nearest(huts,c);const zs=zoneAt(c);if(h&&dist(h,c)<(h===bh?120:90)){go(c,h.x,h.y+5);c.state='toRest';c.t=8}else if(zs&&zs.k==='safe'){c.joy=clamp(c.joy+.02,0,1)}else{c.hp-=.25;c.joy=clamp(c.joy-.2,0,1);remember(c,'fright',c.x,c.y,-.7);c.sf=clamp((c.sf||.6)-.3,0,1)}});
     for(let i=0;i<2;i++){const v=pick(S.cr);if(v)addZone('danger',v.x,v.y,16,6)}
     addLog('Lightning struck out on the moss. They are keeping away from where it landed.',true,'social');
   }else if(kind==='plague'){
@@ -2380,7 +2378,8 @@ function render(t){
   S.b.forEach(b=>{if(b.x>=ex0-8&&b.x<=ex1+8&&b.y>=ey0&&b.y<=ey1)ents.push(b)});
   (S.sites||[]).forEach(b=>{if(b.x>=ex0-8&&b.x<=ex1+8&&b.y>=ey0&&b.y<=ey1)ents.push(b)});
   S.nodes.forEach(n=>{if(n.x>=ex0&&n.x<=ex1&&n.y>=ey0&&n.y<=ey1&&(!n.hid||S.areas[n.hid]))ents.push(n)});
-  S.cr.forEach(c=>{if(c.x>=ex0&&c.x<=ex1&&c.y>=ey0&&c.y<=ey1)ents.push(c)});
+  ui.occ={};ui.selIn=0;
+  S.cr.forEach(c=>{if(c.x>=ex0&&c.x<=ex1&&c.y>=ey0&&c.y<=ey1){if(inBed(c)){ui.occ[c.in]=(ui.occ[c.in]||0)+1;if(c.id===ui.sel)ui.selIn=c.in}else ents.push(c)}});
   ents.sort((a,b)=>a.y-b.y);
   ents.forEach(e=>e.lex?drawCreature(e,t,l):e.k?drawNode(e,t):drawB(e,t));
   drawSocialLayer(t,vx,vy);drawFog(t);if(typeof drawSplash==='function')drawSplash(t);if(ui.build&&BUILD[ui.build]&&BUILD[ui.build].shore)drawShoreHint(t);
@@ -2481,6 +2480,7 @@ function inspect(){
   const L=c.want==='leave',win=S.b.some(b=>b.t==='window');
   const html='<h3>'+esc(c.name)+'</h3><div>'+(L?'Wants to cross over.':'Wants to stay and build.')+(c.sick>0?' Sick.':'')+'</div>'
    +(()=>{const sp=c.spouse?byId(c.spouse):null,kd=c.kids.map(byId).filter(Boolean).map(k=>k.name);return '<div class="mono">Age '+Math.floor(c.age/RD)+' of 90 days · '+(JOBNAME[c.job||'']||'')+' · '+(c.fam?'House of '+esc(c.fam)+' · ':'')+(sp?'Married to '+esc(sp.name):'Unmarried')+(kd.length?' · Children: '+esc(kd.join(', ')):'')+' · Faith '+Math.round(c.faith*100)+'%</div>'})()
+   +bedLine(c)
    +'<div class="mono">'+esc(traitWords(c))+' · likes '+FOODS[c.pf||'berry'].n+'</div>'
    +'<div class="mono">No. '+c.id+' · '+(c.gen?'Generation '+c.gen:'First generation')+' · feels '+feelWord(c)+(c.grp&&groupOf(c.grp)?' · '+esc(groupOf(c.grp).n):'')+'</div>'
    +'<div class="bars"><div>Fed'+bar(c.food)+'</div><div>Rested'+bar(c.energy)+'</div><div>Watered'+bar(c.water)+'</div><div>Happy'+bar(c.joy)+'</div><div>Health'+bar(c.hp)+'</div><div>Clean'+bar(c.clean)+'</div><div>Play'+bar(c.fun)+'</div><div>Company'+bar(c.soc)+'</div>'+(c.sf!==undefined?'<div>Safe'+bar(c.sf)+'</div><div>Comfy'+bar(c.cm)+'</div>':'')+(c.age>=ADULT&&c.rd!==undefined?'<div>Family'+bar(Math.min(1,c.rd))+'</div>':'')+'</div>'
@@ -2505,6 +2505,7 @@ function inspAct(e){
   const a=b.dataset.a;
   if(a==='more'){const el=$('inspect');if(el.scrollIntoView)el.scrollIntoView({behavior:'smooth',block:'nearest'});return}
   if(a==='bclose'){ui.selB=0;ui.killB=0;ui.isig='';inspect();return}
+  if(a==='resident'){ui.sel=+b.dataset.id;ui.selB=0;ui.killB=0;ui.killC=0;ui.isig='';inspect();return}
   if(a==='demolish'){const bb=S.b.find(x=>x.id===ui.selB);if(bb){if(ui.killB===bb.id)demolish(bb);else ui.killB=bb.id}ui.isig='';inspect();return}
   const c=S.cr.find(x=>x.id===ui.sel);if(!c)return;
   if(a==='protect'){const r=protectAt(c.x,c.y,20,8,8);if(r)flashFood(r);ui.isig='';inspect();return}
@@ -2546,7 +2547,7 @@ function worldTap(e){
     ui.pendWhy=why==='glow'||why==='res'?'You cannot afford that yet.':BUILD[ui.build].shore?'It has to go right at the lake shore (the green dots).':'No room there. Tap elsewhere.';
     setMode();return;
   }
-  const c=nearest(S.cr,p);
+  const c=nearest(S.cr.filter(x=>!inBed(x)),p);
   if(c&&dist(c,p)<9){ui.sel=ui.sel===c.id?0:c.id;ui.selB=0;ui.killC=0;inspect();tapReact(c);say(c,pick(Object.keys(c.lex)),true);return}
   const sb=S.b.filter(b=>Math.abs(p.x-b.x)<=(FOOT[b.t]||6)&&p.y>b.y-14&&p.y<b.y+5).sort((a,b)=>dist(a,p)-dist(b,p))[0];
   if(sb){ui.sel=0;ui.selB=bid(sb);ui.killB=0;ui.isig='';inspect();return}
@@ -2769,8 +2770,8 @@ function bStatus(b){
   const a=[],w=S.cr.filter(c=>c.job&&dist(c,b)<30);
   if(b.t==='store')a.push('Holds '+resCap()+' of each material.');
   if(b.t==='granary')a.push('Food stored: '+Math.floor(S.granary)+' of '+stockCap()+'.');
-  if(b.t==='hut')a.push('Houses 4. Colony housing: '+S.cr.length+' of '+popCap()+'.');
-  if(b.t==='house')a.push('Houses 10. Colony housing: '+S.cr.length+' of '+popCap()+'.');
+  if(b.t==='hut')a.push('Four beds. '+bedSummary(b)+' Colony housing: '+S.cr.length+' of '+popCap()+'.');
+  if(b.t==='house')a.push('Ten beds. '+bedSummary(b)+' Colony housing: '+S.cr.length+' of '+popCap()+'.');
   if(b.t==='workshop')a.push('Wood '+Math.floor(S.res.wood)+' → planks '+Math.floor(S.res.plank)+'. Crafters here: '+S.cr.filter(c=>c.job==='crafter').length+'.');
   if(b.t==='research')a.push('Ideas banked: '+Math.floor(S.rpb)+(S.rs?'. Working on '+TECH.find(t=>t.k===S.rs.k).n.toLowerCase()+'.':'. Pick something in Works.'));
   if(b.t==='clinic')a.push('Patients: '+S.cr.filter(c=>c.sick>0&&dist(c,b)<18).length+' here, '+S.cr.filter(c=>c.sick>0).length+' sick in all.');
@@ -2787,7 +2788,7 @@ function bStatus(b){
 }
 function bInspect(b,el){
   const refund=Math.floor(BUILD[b.t].c/2);
-  const html='<h3>'+esc(BUILD[b.t].n)+'</h3><div>'+esc(BUILD[b.t].d)+'</div><div class="mono">'+esc(bStatus(b))+'</div>'
+  const html='<h3>'+esc(BUILD[b.t].n)+'</h3><div>'+esc(BUILD[b.t].d)+'</div><div class="mono">'+esc(bStatus(b))+'</div>'+residentsHtml(b)
    +'<div class="acts"><button data-a="bclose">Close</button><button class="danger'+(ui.killB===b.id?' on':'')+'" data-a="demolish">'+(ui.killB===b.id?'Really tear it down?':'Tear down (+'+refund+' glow)')+'</button></div>';
   el.hidden=false;if(html!==ui.isig){ui.isig=html;el.innerHTML=html}
 }
@@ -3883,7 +3884,7 @@ function needsUpdate(c,dt){
   c.sf=r2(clamp(c.sf+(ts-c.sf)*Math.min(1,d*(ts>c.sf?.035:.07)),0,1));
   // comfort: weather, shelter, dirt, tiredness, crowding, and (later) temperature
   const bad=wx==='rain'||wx==='heat'||S.storm>0||S.cold>0;
-  const tc=.62-(bad?(hm?.06:.24):0)+(hm?(bad?.3:.1):0)-(c.clean<.3?.14:0)-(c.energy<.25?.12:0)-Math.max(0,(P.n-10)/22)*.3*(1-(ge[G.soc]||.5)*.6)+climateComfort(c)+(zn&&zn.k==='safe'?.08:0);
+  const tc=.62-(bad?(hm?.06:.24):0)+(hm?(bad?.3:.1):0)-(c.clean<.3?.14:0)-(c.energy<.25?.12:0)-(c.bed===null&&c.age>=ADULT*.5&&homesNow().length?.1:0)-Math.max(0,(P.n-10)/22)*.3*(1-(ge[G.soc]||.5)*.6)+climateComfort(c)+(zn&&zn.k==='safe'?.08:0);
   c.cm=r2(clamp(c.cm+(tc-c.cm)*Math.min(1,d*.04),0,1));
   climateTickC(c,d);if(zn)zoneTickC(c,d,P,zn,hm);
   // a single adult's drive builds slowly while they are well (a couple's is advanced by driveTick)
@@ -5241,6 +5242,112 @@ $('toastWords').onclick=()=>{
   const f=$('speak');if(f&&f.scrollIntoView)try{f.scrollIntoView({block:'nearest',behavior:'smooth'})}catch(e){}
   i.focus();
 };
+/* ---------- Beds: every Dimling has a place to sleep, and sleeps there ----------
+   A hut has four beds and a longhouse ten. Families share a home. At night, or when worn out, a Dimling walks to their own home, goes inside
+   (they are not drawn while they sleep, the home shows a lit window and sleeping marks instead) and comes out in the morning.
+   When there are more Dimlings than beds, the ones without sleep outside by the homes and are a little less comfortable, and the colony builds more. */
+const BEDS={hut:4,house:10};
+const _bd={s:null,t:-1e9,nb:-1,nc:-1};
+const _hmm={k:-1,n:-1,L:null,M:new Map()};
+function homeById(id){
+  const L=homesNow(),k=(S.time/3)|0;
+  if(_hmm.k!==k||_hmm.n!==S.b.length||_hmm.L!==L){_hmm.k=k;_hmm.n=S.b.length;_hmm.L=L;_hmm.M=new Map(L.map(b=>[b.id,b]))}
+  return _hmm.M.get(id)||null;
+}
+function bedHome(c){return c.bed?homeById(c.bed[0]):null}
+function inBed(c){
+  if(c.state!=='sleep'||!c.in)return false;
+  const h=homeById(c.in);
+  return !!h&&Math.abs(c.x-h.x)<14&&Math.abs(c.y-(h.y+5))<14;
+}
+function bedShort(){let n=0;for(const b of S.b)n+=BEDS[b.t]||0;for(const s of (S.sites||[]))n+=BEDS[s.t]||0;return S.cr.length-n}
+// give every creature a bed. Existing beds are kept; families are put together; everyone else goes to the nearest home with room, spreading out a little
+function assignBeds(){
+  if(_bd.s!==S){_bd.s=S}
+  const H=homesNow();
+  _bd.t=S.time;_bd.nb=S.b.length;_bd.nc=S.cr.length;
+  const occ=new Map(),idx=new Map(),need=[];
+  H.forEach(b=>occ.set(b.id,new Array(BEDS[b.t]||0).fill(0)));
+  S.cr.forEach(c=>{
+    idx.set(c.id,c);
+    const bd=c.bed;
+    if(bd&&occ.has(bd[0])){const a=occ.get(bd[0]);if(bd[1]<a.length&&!a[bd[1]]){a[bd[1]]=c.id;return}}
+    c.bed=null;need.push(c);
+  });
+  if(!need.length)return;
+  need.sort((a,b)=>b.age-a.age||a.id-b.id);
+  const free=a=>a.indexOf(0);
+  need.forEach(c=>{
+    let tgt=0;
+    const kin=[];if(c.spouse)kin.push(c.spouse);(c.par||[]).forEach(p=>kin.push(p));(c.kids||[]).forEach(k=>kin.push(k));
+    for(const id of kin){const o=idx.get(id),bid=o&&o.bed?o.bed[0]:0;if(bid&&occ.has(bid)&&free(occ.get(bid))>=0){tgt=bid;break}}
+    if(!tgt){
+      let best=1e9;
+      for(const b of H){const a=occ.get(b.id);if(free(a)<0)continue;let used=0;for(let i=0;i<a.length;i++)if(a[i])used++;const d=Math.hypot(b.x-c.x,b.y-c.y)+used*4;if(d<best){best=d;tgt=b.id}}
+    }
+    if(tgt){const a=occ.get(tgt),i=free(a);a[i]=c.id;c.bed=[tgt,i]}
+  });
+}
+function bedTick(){
+  if(_bd.s!==S){_bd.s=S;_bd.t=-1e9;_bd.nb=_bd.nc=-1}
+  const el=S.time-_bd.t;
+  if(el<2)return;
+  if(el<10&&S.b.length===_bd.nb&&S.cr.length===_bd.nc)return;
+  assignBeds();
+}
+{const _l=lifeTick;lifeTick=function(dt,off){_l(dt,off);bedTick()}}
+function homeFor(c){
+  let h=bedHome(c);
+  if(!h&&(c.bed===undefined||S.time-_bd.t>=2)){assignBeds();h=bedHome(c)}
+  return h;
+}
+function goRest(c){
+  const h=homeFor(c)||nearestHome(c,9999);
+  if(h)go(c,h.x+rnd(-2,2),h.y+5);
+  c.state='toRest';c.t=8;
+}
+function enterRest(c){
+  c.state='sleep';c.t=0;c.in=0;
+  const h=bedHome(c);
+  if(h&&Math.abs(c.x-h.x)<14&&Math.abs(c.y-(h.y+5))<14)c.in=h.id;
+}
+{const _drawB=drawB;drawB=function(b,t){_drawB(b,t);if(BEDS[b.t]&&!b.site)drawZz(b,t)}}
+function drawZz(b,t){
+  const n=ui.occ&&ui.occ[b.id];if(!n&&ui.selIn!==b.id)return;
+  const x=Math.round(b.x),y=Math.round(b.y),big=b.t==='house',top=big?-13:-11;
+  if(n){
+    cx.fillStyle='#bcd0ff';
+    const k=Math.min(3,Math.ceil(n/(big?3:2)));
+    for(let i=0;i<k;i++){cx.globalAlpha=.45+.55*Math.sin(t*2+i*1.7+b.id);cx.fillRect(x-3+i*3,y+top-(Math.floor(t+i+b.id)%2),1,1)}
+    cx.globalAlpha=1;
+    if(!big){cx.fillStyle='#ffc96b';cx.globalAlpha=.6;cx.fillRect(x-4,y-3,2,2);cx.globalAlpha=1}
+  }
+  if(ui.selIn===b.id){const bo=Math.round(Math.sin(t*6));cx.fillStyle='#ffc96b';cx.fillRect(x-2,y+top-5+bo,5,1);cx.fillRect(x-1,y+top-4+bo,3,1);cx.fillRect(x,y+top-3+bo,1,1)}
+}
+// cards
+function bedLine(c){
+  const h=bedHome(c);
+  if(h)return '<div class="mono">Sleeps in '+(h.t==='house'?'the longhouse':'a hut')+', bed '+(c.bed[1]+1)+' of '+BEDS[h.t]+(inBed(c)?'. Asleep inside now.':'.')+'</div>';
+  if(!homesNow().length)return '<div class="mono">Sleeps outside. There are no huts yet.</div>';
+  if(c.bed===null)return '<div class="mono">No bed yet. Sleeps outside by the huts.</div>';
+  return '';
+}
+function bedOccupants(b){
+  const o=S.cr.filter(c=>c.bed&&c.bed[0]===b.id);
+  o.sort((a,b)=>a.bed[1]-b.bed[1]);
+  return o;
+}
+function bedSummary(b){
+  const o=bedOccupants(b),n=BEDS[b.t]||0,s=o.filter(inBed).length;
+  return o.length+' of '+n+' beds in use'+(s?', '+s+' asleep now.':'.');
+}
+function residentsHtml(b){
+  if(!BEDS[b.t])return '';
+  const o=bedOccupants(b);
+  if(!o.length)return '<div class="mono">Nobody sleeps here yet.</div>';
+  return '<div class="chips">'+o.map(c=>'<button data-a="resident" data-id="'+c.id+'">'+esc(c.name)+(inBed(c)?' zz':'')+'</button>').join('')+'</div>';
+}
+MIG.push({to:9,fn:()=>{S.cr.forEach(c=>{delete c.bed;c.in=0})}});
 
 let dbDoc=null,lastDb=0,dbBusy=false,hiddenAt=0,buildSig='';
 async function initDb(){
