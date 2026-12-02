@@ -665,6 +665,7 @@ function catchUp(real){
   awayJoy(sec);
   const n=Math.min(240,Math.ceil(real/30)),dt=sec/n,ldt=real/n,g0=S.glow,b0=S.cr.length,born0=S.born||0,dead0=S.deaths||0,c0=S.culture,d0=S.day;
   let bq=0;const nbuild=Math.min(40,8+Math.floor(real/86400)*2);
+  ui.nid0=S.nid; // anyone born from here on lives through the same capped window the breeding clock does, not the whole absence
   ui.bdt=sec/n; // breeding clock while away: same pace as live, over the same capped window as the rest of the away-simulation
   for(let i=0;i<n;i++){
     S.time+=ldt;
@@ -678,7 +679,7 @@ function catchUp(real){
     for(let k=0;k<2;k++){const a=pick(S.cr),b=pick(S.cr);if(a!==b){const q=pick(Object.keys(a.lex));if(q&&(!b.lex[q]||R()<.3))b.lex[q]=a.lex[q]}}
     unlockCustoms();
   }
-  ui.bdt=0;
+  ui.bdt=0;ui.nid0=0;
   if(S.b.some(b=>b.t==='window')){let k=Math.max(1,Math.floor(sec/3600));S.cr.filter(c=>c.want==='leave'&&c.hope>.4).forEach(c=>{if(k>0&&R()<Math.min(.8,sec/3600*.4)){k--;depart(c)}})}
   
   for(let i=0;i<Math.min(2,Math.floor(sec/3600));i++)if(R()<.45)offscreenBad();
@@ -880,7 +881,7 @@ function jobArrive(c){
 }
 function lifeTick(dt,off){
   S.docN=S.cr.filter(c=>c.job==='doctor').length;
-  if(off)S.cr.forEach(c=>{c.age+=dt});
+  if(off){const nb=ui.nid0||1e15,bd=ui.bdt||dt;S.cr.forEach(c=>{c.age+=c.id>=nb?bd:dt})}
   S.cr.filter(c=>c.age>=LIFE).forEach(c=>{if(S.cr.length>2)die(c,'age')});
   {const gr=S.cr.filter(c=>!c.grown&&c.age>=ADULT);
    if(gr.length){ui.quietGrow=gr.length>4?1:0;gr.forEach(c=>{c.grown=true;grow(c)});ui.quietGrow=0;S.grownN=(S.grownN||0)+gr.length;
@@ -891,7 +892,7 @@ function lifeTick(dt,off){
     if(a.spouse)continue;
     if(a.court){const o=byId(a.court);if(o&&!o.spouse&&o.age>=ADULT&&o.age<LIFE*.85&&o.joy>.3&&!kin(a,o)&&relOf(a,o)>=15&&dist(a,o)<60&&R()<(off?.5:dt*.04)){marry(a,o);continue}}
     if(R()>=(off?.5:dt*.02*(.6+(a.rd||0))))continue; // roll first, then search: most of the time nobody is looking
-    const pool=off?free:nearby(a,60);
+    const pool=off?(free.length<=14?free:Array.from({length:14},()=>free[(R()*free.length)|0])):nearby(a,60);
     let b=null,bs=-1e9;
     for(const o of pool){if(o===a||o.spouse||o.age<ADULT||o.age>=LIFE*.85||o.joy<=.3||kin(a,o))continue;if(!off&&dist(a,o)>=60)continue;const r=relOf(a,o);if(r>-30&&r>bs){bs=r;b=o}}
     if(b)marry(a,b);
@@ -3601,7 +3602,7 @@ function paceTick(dt,off){
 /* Anything the simulation keeps outside S that would make two runs from one seed differ is reset here. */
 function resetSim(){
   fid=1;_cc={x:OX+120,y:OY+95,t:-9};econT=0;_hm.t=-9;_hm.n=-1;rebuildOB();
-  ui.lt=ui.st=ui.ck=ui.bdt=0;ui.tick=0;
+  ui.lt=ui.st=ui.ck=ui.bdt=0;ui.nid0=0;ui.soft=0;ui.mpc=0;ui.tick=0;
   for(const k in SIGV)delete SIGV[k];for(const k in EM)delete EM[k];for(const k in PETT)delete PETT[k];SPL.length=0;splLast=0;
 }
 
@@ -3672,6 +3673,7 @@ function advance(dt){
 }
 /* How big a colony can this device follow? The cost of one creature for one step is measured as it runs, and births slow down as the colony nears what the
    device can carry (they never stop). Nothing is measured, and nothing slows, for a colony under 40, or anywhere the clock is not running (tests, away-time). */
+const SOFT0=400;
 function gauge(per){
   if(!(per>=0))return;
   per=ui.mpc?Math.min(per,ui.mpc*2.5):per;
@@ -3679,8 +3681,8 @@ function gauge(per){
   ui.soft=Math.max(150,Math.min(4000,7/Math.max(ui.mpc,1e-4)));
 }
 function growRoom(){
-  const n=S.cr.length,soft=ui.soft;
-  if(!soft||n<soft*.7)return true;
+  const n=S.cr.length,soft=ui.soft||SOFT0; // until this screen has been measured, assume a modest colony
+  if(n<soft*.7)return true;
   const f=(soft-n)/(soft*.3);
   if(f>0&&R()<f)return true;
   if(!S.softSeen){S.softSeen=1;addLog('The colony has grown as large as this screen can follow comfortably. New little ones come more slowly now.')}
