@@ -30,6 +30,7 @@ details.more{flex-basis:100%}
 #quick{position:absolute;left:6px;right:6px;top:6px;display:flex;gap:4px;align-items:center;background:rgba(14,19,22,.9);border:1px solid var(--line);padding:3px 4px 3px 8px;z-index:2}#quick .qn{flex:1;min-width:0;display:flex;flex-direction:column;line-height:1.15}#quick b{font:700 14px var(--display);color:var(--moss);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}#quick i{font:500 10px var(--mono);color:var(--mute);font-style:normal;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}#quick button{min-height:32px;padding:2px 7px;font-size:12px}#quick .mi{display:none}@media (max-width:370px){#quick{gap:3px;padding-left:6px}#quick button{padding:2px 5px;font-size:11px;min-height:30px}#quick .mw{display:none}#quick .mi{display:inline}}
 #mode:not([hidden])~#quick,#toast:not([hidden])~#quick{display:none}
 #haz{top:auto!important;bottom:58px;right:6px}
+#finding{position:absolute;z-index:3;left:50%;top:50%;transform:translate(-50%,-50%);background:rgba(14,19,22,.85);border:1px solid var(--line);padding:8px 14px;font:13px var(--mono,monospace);color:var(--fg,#e8efe9)}
 #zoom{position:absolute;z-index:1;left:4px;top:calc(50% + 22px);display:flex;flex-direction:column;gap:3px}#zoom button{min-height:0;width:28px;height:28px;padding:0;font-size:16px;line-height:1;background:rgba(14,19,22,.55);border:1px solid rgba(255,255,255,.2);color:#e8efe9}#zoom button:disabled{opacity:.35}
 #pan button{position:absolute;z-index:1;min-height:0;width:28px;height:28px;padding:0;font-size:11px;line-height:1;background:rgba(14,19,22,.55);border:1px solid rgba(255,255,255,.2);color:#e8efe9}
 #pan [data-d=n]{top:4px;left:50%;margin-left:-14px}#pan [data-d=s]{bottom:4px;left:50%;margin-left:-14px}#pan [data-d=w]{left:4px;top:50%;margin-top:-14px}#pan [data-d=e]{right:4px;top:50%;margin-top:-14px}
@@ -122,7 +123,7 @@ td.w{font-family:var(--mono);color:var(--glow);white-space:nowrap}
 <div id="haz" hidden></div><div id="bubbles"></div><div id="vig"></div><div id="mode" hidden><span id="modeT"></span><button id="mOk" hidden>Place</button><button id="mNo">Cancel</button></div><div id="resbar"></div><div id="wmsg" hidden></div><button id="eye" hidden><i></i>They can see you ✕</button>
 <div id="toast" hidden><span id="toastText"></span><span class="tb"><button id="toastWords">Reply in words</button><button id="toastBtn">I'm here</button></span></div>
 <div id="quick" hidden></div>
-<div id="zoom" role="group" aria-label="Zoom"><button data-z="1" aria-label="Zoom in">+</button><button data-z="-1" aria-label="Zoom out">−</button></div><div id="pan"><button data-d="n" aria-label="Look north">▲</button><button data-d="s" aria-label="Look south">▼</button><button data-d="w" aria-label="Look west">◀</button><button data-d="e" aria-label="Look east">▶</button></div><canvas id="mini" width="72" height="48" aria-label="Map of the world. Tap to look somewhere."></canvas>
+<div id="finding" role="status" hidden>Finding your colony…</div><div id="zoom" role="group" aria-label="Zoom"><button data-z="1" aria-label="Zoom in">+</button><button data-z="-1" aria-label="Zoom out">−</button></div><div id="pan"><button data-d="n" aria-label="Look north">▲</button><button data-d="s" aria-label="Look south">▼</button><button data-d="w" aria-label="Look west">◀</button><button data-d="e" aria-label="Look east">▶</button></div><canvas id="mini" width="72" height="48" aria-label="Map of the world. Tap to look somewhere."></canvas>
 </div>
 <section id="meters" aria-label="Colony status">
 <div class="m"><span>Glow</span><b id="mGlow">0</b></div>
@@ -179,7 +180,7 @@ td.w{font-family:var(--mono);color:var(--glow);white-space:nowrap}
 <section id="p-build" class="panel" hidden><div class="bgrid" id="buildGrid"></div></section>
 <p class="foot" id="saveNote">Your colony keeps living between visits.</p>
 <details id="sndBox"><summary>Sound</summary><p class="foot" id="sndNote"></p><label class="foot">Volume <input id="sndVol" type="range" min="0" max="100" step="1" aria-label="Volume"></label> <span class="mono" id="sndPct"></span><div class="mrow"><button id="sndMute">Mute</button><button id="sndTest">Play a test chime</button></div></details>
-<details id="move"><summary>Colonies, backup and moving</summary><div id="slots"></div><div id="newCol" hidden><p class="foot" id="newHead"></p><label class="foot">Kind <select id="newKind"><option value="">A real colony</option><option value="exp">An experiment (its own rules, for watching evolution)</option></select></label><div id="expOpts" hidden><label class="foot">Mutation <select id="expMut"></select></label> <label class="foot">Pressure <select id="expPres"></select></label> <label class="foot">Population <select id="expPop"></select></label></div><label class="foot">Lifespan <select id="newLife"></select></label><div class="mrow"><button id="newGo">Begin</button><button id="newNo">Cancel</button></div><p class="foot" id="newMsg"></p></div><p class="foot">Copy a save code to keep a backup, or to carry this colony into another copy of the game. Loading a code replaces the colony on the device you load it on.</p><textarea id="impTa" rows="3" spellcheck="false" aria-label="Save code" placeholder="Paste a save code here to load it"></textarea><div class="mrow"><button id="bExp">Copy save code</button><button id="bImp">Load save code</button></div><p class="foot" id="moveMsg" aria-live="polite"></p></details>
+<details id="move"><summary>Colonies, backup and moving</summary><div id="slots"></div><div id="keepRow" hidden><p class="foot" id="keepInfo"></p><div class="mrow"><button id="keepGo">Bring it back</button></div></div><div id="newCol" hidden><p class="foot" id="newHead"></p><label class="foot">Kind <select id="newKind"><option value="">A real colony</option><option value="exp">An experiment (its own rules, for watching evolution)</option></select></label><div id="expOpts" hidden><label class="foot">Mutation <select id="expMut"></select></label> <label class="foot">Pressure <select id="expPres"></select></label> <label class="foot">Population <select id="expPop"></select></label></div><label class="foot">Lifespan <select id="newLife"></select></label><div class="mrow"><button id="newGo">Begin</button><button id="newNo">Cancel</button></div><p class="foot" id="newMsg"></p></div><p class="foot">Copy a save code to keep a backup, or to carry this colony into another copy of the game. Loading a code replaces the colony on the device you load it on.</p><textarea id="impTa" rows="3" spellcheck="false" aria-label="Save code" placeholder="Paste a save code here to load it"></textarea><div class="mrow"><button id="bExp">Copy save code</button><button id="bImp">Load save code</button></div><p class="foot" id="moveMsg" aria-live="polite"></p></details>
 </main>
 <script>
 'use strict';
@@ -3610,7 +3611,7 @@ async function unpackSave(code){
 async function importSave(json,o){
   ui.noSave=true;
   lsSet(SLOTS[activeSlot()],wrapSave(json));lsDel(SLOTS[activeSlot()]+'.prev');
-  try{if(dbDoc)await dbDoc.set({json,t:o.t||Date.now()})}catch(e){}
+  try{ui.cloudHold=false;if(dbDoc){ui.remoteSafe=false;await dbPush(json,o.t||Date.now())}}catch(e){}
   location.reload();
 }
 function updateEyes(){
@@ -3829,7 +3830,43 @@ if(typeof document!=='undefined'&&document.getElementById('spd')){
   $('newKind').onchange=()=>{$('expOpts').hidden=$('newKind').value!=='exp'};
   document.querySelectorAll('#spd button').forEach(b=>{b.onclick=()=>setSpeed(+b.dataset.s)});
   $('newGo').onclick=beginNew;$('newNo').onclick=()=>{ui.newSlot=null;$('newCol').hidden=true};
-  $('move').addEventListener('toggle',()=>{if($('move').open)renderSlots()});
+  $('move').addEventListener('toggle',()=>{if($('move').open){renderSlots();checkKeep()}});
+  $('keepGo').onclick=bringBack;
+}
+
+/* The account's spare copy (colony_keep): a colony that was about to be written over. Bringing it back swaps it with the colony you are playing, so neither is lost. */
+let keepDoc=null;
+async function checkKeep(){
+  const row=$('keepRow');if(!row)return;row.hidden=true;keepDoc=null;ui.keepSure=0;
+  if(!dbRef||ui.slot!==0)return;
+  try{
+    const sn=await withTimeout(dbRef.doc(dbBase+'colony_keep').get(),9000);
+    if(!sn.exists)return;
+    const d=sn.data();if(!d||(!d.json&&!d.z))return;
+    keepDoc=d;
+    const when=d.t?new Date(d.t).toLocaleDateString(undefined,{month:'short',day:'numeric'}):'';
+    $('keepInfo').textContent='Your account is holding another colony: '+(d.pop||'?')+' Dimlings, day '+(d.day||'?')+(when?', last played '+when:'')+'. Bringing it back puts it on this device, and the colony you have now is kept in its place.';
+    $('keepGo').textContent='Bring it back';row.hidden=false;
+  }catch(e){}
+}
+async function bringBack(){
+  if(!keepDoc||!dbRef)return;
+  const msg=t=>{$('keepInfo').textContent=t};
+  if(!ui.keepSure){ui.keepSure=1;$('keepGo').textContent='Tap again to swap';return}
+  $('keepGo').disabled=true;msg('Bringing it back…');
+  try{
+    const json=keepDoc.json||await unpackDb(keepDoc.z),o=json&&loadStr(json);
+    if(!o){msg('That copy could not be read.');$('keepGo').disabled=false;return}
+    const cur=ser();            // what you have now goes into the spare slot first, and must be kept before anything else happens
+    await keepColony(cur,S.t,S);
+    ui.noSave=true;
+    lsSet(SLOTS[0],wrapSave(json));lsDel(SLOTS[0]+'.prev');
+    ui.cloudHold=false;ui.remoteSafe=true;
+    for(let i=0;i<60&&dbBusy;i++)await sleep(200); // let any write already under way finish first
+    ui.dbErr='';await dbPush(json,o.t);
+    if(ui.dbErr)throw new Error(ui.dbErr);
+    location.reload();
+  }catch(e){ui.noSave=false;msg('That did not work ('+String(e&&e.message||e).slice(0,50)+'). Nothing was changed.');$('keepGo').disabled=false}
 }
 
 /* ---------- Genes: every Dimling carries twelve inherited traits that shape its body and its life ----------
@@ -5483,23 +5520,31 @@ function residentsHtml(b){
 }
 MIG.push({to:9,fn:()=>{S.cr.forEach(c=>{delete c.bed;c.in=0})}});
 
-let dbDoc=null,lastDb=0,dbBusy=false,hiddenAt=0,buildSig='';
+let dbDoc=null,dbRef=null,dbBase='',lastDb=0,dbBusy=false,hiddenAt=0,buildSig='';
+/* Asking the account for the colony gives a verdict, never just "nothing": off (not signed in / not available), none (asked and it is empty),
+   doc (here it is) or err (could not tell: slow, offline, damaged). A fresh colony must never be written over an account copy we could not read. */
 async function initDb(){
   try{
-    if(!window.claude||!window.claude.use)return null;
+    if(!window.claude||!window.claude.use)return {off:1};
     const u=await window.claude.use('user');
     const id=u?await u.id():null;
-    if(!id)return null;
+    if(!id)return {off:1};
     const db=await window.claude.use('db');
-    if(!db)return null;
-    dbDoc=db.doc('data/users/'+id+'/colony');
+    if(!db)return {off:1};
+    dbRef=db;dbBase='data/users/'+id+'/';dbDoc=db.doc(dbBase+'colony');
     const snap=await dbDoc.get();
-    if(!snap.exists)return null;
+    if(!snap.exists)return {none:1};
     const d=snap.data();
-    if(d&&!d.json&&d.z){const j=await unpackDb(d.z);if(j)d.json=j}
-    return d;
-  }catch(e){return null}
+    if(d&&!d.json&&d.z){const j=await unpackDb(d.z);if(!j)return {err:1};d.json=j}
+    return d&&d.json?{doc:d}:{err:1};
+  }catch(e){return {err:1}}
 }
+const sleep=ms=>new Promise(r=>setTimeout(r,ms));
+const askDb=ms=>Promise.race([initDb(),new Promise(r=>setTimeout(()=>r({err:1,slow:1}),ms))]);
+// the same colony keeps the same founders for ever: that is how two copies of a colony are told apart from two different colonies
+const cidOf=o=>fnv((o&&o.founders||[]).join('|'));
+const isYoung=o=>o.cr.length<=8&&(o.peak||o.cr.length)<=8&&(o.time||0)<3600;
+const isBig=o=>o.cr.length>=12;
 /* The cloud copy is gzipped (a big colony is half a megabyte of text), written soon after anything you do, and never left waiting on a call that hangs. */
 async function packDb(str){
   try{
@@ -5518,14 +5563,33 @@ async function unpackDb(b64){
     return await new Response(ds.readable).text();
   }catch(e){return null}
 }
+const withTimeout=(p,ms)=>Promise.race([p,new Promise((_,rj)=>setTimeout(()=>rj(new Error('timed out')),ms))]);
+// the account's spare copy: a colony that was about to be written over stays here, and Colonies -> "Bring back" can return it
+async function keepColony(str,t,o){
+  const z=await packDb(str),meta={pop:o.cr.length,day:(o.day|0)+1,t:t||o.t||Date.now(),kept:Date.now(),sum:fnv(str)};
+  const doc=z?Object.assign({z},meta):Object.assign({json:str},meta);
+  if(!z&&str.length>=200000)throw new Error('too big to keep');
+  await withTimeout(dbRef.doc(dbBase+'colony_keep').set(doc),12000);
+}
 let dbAgain=false,lastSoon=-1e9,soonT=0;
-async function dbPush(str0){
+async function dbPush(str0,t0){
+  if(!dbDoc||ui.cloudHold)return;
   if(dbBusy){dbAgain=true;return}
   dbBusy=true;lastDb=Date.now();
   try{
-    const str=str0||ser(),sum=fnv(str),doc={t:S.t,sum};
+    const str=str0||ser(),sum=fnv(str),doc={t:t0||S.t,sum};
+    // the first write of a visit: if the account holds a different, bigger colony than the one being written, set it aside first
+    if(ui.remote&&!ui.remoteSafe){
+      const rm=ui.remote,mine=str0?JSON.parse(str0):S;
+      if(rm.cid!==cidOf(mine)&&rm.pop>=10&&rm.pop>mine.cr.length*1.5){
+        const keep=await withTimeout(dbRef.doc(dbBase+'colony_keep').get(),9000).catch(()=>null);
+        const kd=keep&&keep.exists?keep.data():null;
+        if(!kd||(kd.pop||0)<=rm.pop)await keepColony(rm.doc.json,rm.t,{cr:{length:rm.pop},day:rm.day});
+      }
+      ui.remoteSafe=true;
+    }
     if(str.length<120000)doc.json=str;else{const z=await packDb(str);if(z)doc.z=z;else doc.json=str}
-    await Promise.race([dbDoc.set(doc),new Promise((_,rj)=>setTimeout(()=>rj(new Error('timed out')),9000))]);
+    await withTimeout(dbDoc.set(doc),9000);
     ui.dbErr='';$('saveNote').textContent='Saved to your account. Your colony keeps living between visits.';
   }catch(e){
     ui.dbErr=String(e&&e.message||e);lastDb=Date.now()-45000; // try again in about fifteen seconds
@@ -5533,6 +5597,21 @@ async function dbPush(str0){
   }
   dbBusy=false;
   if(dbAgain){dbAgain=false;dbPush()}
+}
+// the account could not be read when the game opened, so this colony is only on this device: keep asking, and if the earlier colony turns up, bring it back
+async function cloudRetry(n){
+  if(!ui.cloudHold||n>40||!S)return;
+  await sleep(15000);
+  const r=await askDb(12000);
+  if(r.off){ui.cloudHold=false;return}
+  if(r.err){return cloudRetry(n+1)}
+  ui.cloudHold=false;
+  if(r.doc){
+    const o=loadStr(r.doc.json);
+    if(o){ui.remote={cid:cidOf(o),pop:o.cr.length,t:o.t,day:o.day,doc:r.doc};
+      if(isBig(o)&&isYoung(S)&&cidOf(o)!==cidOf(S)){ui.noSave=true;lsSet(SLOTS[0],wrapSave(r.doc.json));lsDel(SLOTS[0]+'.prev');lsSet('dimlings.adopted','1');location.reload();return}}
+  }
+  saveAll(true);
 }
 async function saveAll(force){
   if(ui.noSave)return;
@@ -5599,8 +5678,26 @@ setInterval(()=>{if(S&&!document.hidden)saveAll(false)},10000);
   if(fresh)lsDel('dimlings.new');
   const rs=fresh?null:readSlot(ui.slot);
   if(rs){best=rs.o;if(rs.restored)ui.restoredNote=1}
-  const remote=await Promise.race([initDb(),new Promise(r=>setTimeout(()=>r(null),2500))]);
-  if(!fresh&&ui.slot===0&&remote&&remote.json&&(!remote.sum||remote.sum===fnv(remote.json))){const r=loadStr(remote.json);if(r&&(!best||r.t>best.t))best=r}
+  // nothing on this device means the account copy may be the only place the colony is: wait for it properly instead of starting a new one
+  const ft=!rs&&!fresh&&ui.slot===0?setTimeout(()=>{const f=$('finding');if(f)f.hidden=false},1200):0;
+  let cr=await askDb(rs||fresh?3500:10000);
+  for(let i=0;i<2&&cr.err&&!rs&&!fresh&&ui.slot===0;i++){await sleep(1500);cr=await askDb(10000)}
+  if(ft){clearTimeout(ft);const f=$('finding');if(f)f.hidden=true}
+  ui.cloudHold=!!(cr.err&&ui.slot===0); // could not read the account: do not write a new colony over whatever it holds
+  const remote=cr.doc||null;
+  if(remote&&remote.json&&(!remote.sum||remote.sum===fnv(remote.json))){
+    const r=loadStr(remote.json);
+    if(r){
+      ui.remote={cid:cidOf(r),pop:r.cr.length,t:r.t,day:r.day,doc:remote};
+      if(!fresh&&ui.slot===0){
+        // a little new colony here and a big one in the account that is not it: the big one is the one that was lost
+        const lost=best&&isYoung(best)&&isBig(r)&&cidOf(best)!==cidOf(r);
+        const wiped=best&&isYoung(r)&&isBig(best)&&cidOf(best)!==cidOf(r); // the reverse: a little new colony in the account must not replace a big one here
+        if(!best||(r.t>best.t&&!wiped)||lost){best=r;if(lost)ui.adopted=1}
+      }
+    }
+  }
+  if(lsGet('dimlings.adopted')){lsDel('dimlings.adopted');ui.adopted=1}
   newState();S.sv=SVN();if(fresh){S.lifeDays=fresh.life||90;S.log=S.log||[];if(fresh.exp)setupExperiment(fresh.exp)}
   if(best){
     const from=best.sv||1;
@@ -5627,7 +5724,9 @@ setInterval(()=>{if(S&&!document.hidden)saveAll(false)},10000);
     setLifeDays(S.lifeDays||90);runMigrations(from);
     if(ui.restoredNote)addLog('Your latest save could not be read, so the previous copy was restored. A little time may have been lost.');
     catchUp((Date.now()-best.t)/1000);onReturn((Date.now()-best.t)/1000);ui.hooks.nav();
+    if(ui.adopted)addLog('Your earlier colony was still in your account, so it has been brought back. The new one that had just been started was only a few minutes old.');
   }else{setLifeDays(S.lifeDays||90);centerOnColony(true)}
+  if(ui.cloudHold){$('saveNote').textContent='Your account copy could not be reached just now, so this colony is only saved on this device. It will go to your account once the copy has been found.';cloudRetry(0)}
   ui.dirtyLog=true;updateMeters();renderPanels('log');
   requestAnimationFrame(frame);
 })();
