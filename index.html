@@ -30,6 +30,7 @@ details.more{flex-basis:100%}
 #quick{position:absolute;left:6px;right:6px;top:6px;display:flex;gap:4px;align-items:center;background:rgba(14,19,22,.9);border:1px solid var(--line);padding:3px 4px 3px 8px;z-index:2}#quick .qn{flex:1;min-width:0;display:flex;flex-direction:column;line-height:1.15}#quick b{font:700 14px var(--display);color:var(--moss);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}#quick i{font:500 10px var(--mono);color:var(--mute);font-style:normal;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}#quick button{min-height:32px;padding:2px 7px;font-size:12px}#quick .mi{display:none}@media (max-width:370px){#quick{gap:3px;padding-left:6px}#quick button{padding:2px 5px;font-size:11px;min-height:30px}#quick .mw{display:none}#quick .mi{display:inline}}
 #mode:not([hidden])~#quick,#toast:not([hidden])~#quick{display:none}
 #haz{top:auto!important;bottom:58px;right:6px}
+#zoom{position:absolute;z-index:1;left:4px;top:calc(50% + 22px);display:flex;flex-direction:column;gap:3px}#zoom button{min-height:0;width:28px;height:28px;padding:0;font-size:16px;line-height:1;background:rgba(14,19,22,.55);border:1px solid rgba(255,255,255,.2);color:#e8efe9}#zoom button:disabled{opacity:.35}
 #pan button{position:absolute;z-index:1;min-height:0;width:28px;height:28px;padding:0;font-size:11px;line-height:1;background:rgba(14,19,22,.55);border:1px solid rgba(255,255,255,.2);color:#e8efe9}
 #pan [data-d=n]{top:4px;left:50%;margin-left:-14px}#pan [data-d=s]{bottom:4px;left:50%;margin-left:-14px}#pan [data-d=w]{left:4px;top:50%;margin-top:-14px}#pan [data-d=e]{right:4px;top:50%;margin-top:-14px}
 #mini{position:absolute;right:6px;bottom:6px;width:72px;height:48px;border:1px solid rgba(255,255,255,.3);image-rendering:pixelated;z-index:1;touch-action:none;background:#0a1520}
@@ -117,11 +118,11 @@ td.w{font-family:var(--mono);color:var(--glow);white-space:nowrap}
 <main id="app">
 <header><h1>Dimlings</h1><div id="spd" role="group" aria-label="World speed"><button data-s="1" class="on" aria-label="Normal speed">1×</button><button data-s="10" aria-label="Ten times speed">10×</button><button data-s="100" aria-label="One hundred times speed">100×</button></div><button id="bSnd" aria-label="Sound">♪</button><div id="clock" class="mono">Day 1 · dawn</div></header>
 <div id="stage">
-<canvas id="world" width="240" height="160" aria-label="A small world of glowing creatures"></canvas>
+<canvas id="world" width="480" height="320" aria-label="A small world of glowing creatures"></canvas>
 <div id="haz" hidden></div><div id="bubbles"></div><div id="vig"></div><div id="mode" hidden><span id="modeT"></span><button id="mOk" hidden>Place</button><button id="mNo">Cancel</button></div><div id="resbar"></div><div id="wmsg" hidden></div><button id="eye" hidden><i></i>They can see you ✕</button>
 <div id="toast" hidden><span id="toastText"></span><span class="tb"><button id="toastWords">Reply in words</button><button id="toastBtn">I'm here</button></span></div>
 <div id="quick" hidden></div>
-<div id="pan"><button data-d="n" aria-label="Look north">▲</button><button data-d="s" aria-label="Look south">▼</button><button data-d="w" aria-label="Look west">◀</button><button data-d="e" aria-label="Look east">▶</button></div><canvas id="mini" width="72" height="48" aria-label="Map of the world. Tap to look somewhere."></canvas>
+<div id="zoom" role="group" aria-label="Zoom"><button data-z="1" aria-label="Zoom in">+</button><button data-z="-1" aria-label="Zoom out">−</button></div><div id="pan"><button data-d="n" aria-label="Look north">▲</button><button data-d="s" aria-label="Look south">▼</button><button data-d="w" aria-label="Look west">◀</button><button data-d="e" aria-label="Look east">▶</button></div><canvas id="mini" width="72" height="48" aria-label="Map of the world. Tap to look somewhere."></canvas>
 </div>
 <section id="meters" aria-label="Colony status">
 <div class="m"><span>Glow</span><b id="mGlow">0</b></div>
@@ -182,7 +183,8 @@ td.w{font-family:var(--mono);color:var(--glow);white-space:nowrap}
 </main>
 <script>
 'use strict';
-const W=480,H=320,VW=240,VH=160,DAY=240,GY=44,OX=120,OY=72; // world px (W x H), viewport px (VW x VH), seconds per day, ground starts at row GY. The original 240x160 world now sits inside the bigger one, offset by (OX,OY).
+const W=480,H=320,SW=240,SH=160,DAY=240,GY=44,OX=120,OY=72; // world px (W x H), viewport px (VW x VH), seconds per day, ground starts at row GY. The original 240x160 world now sits inside the bigger one, offset by (OX,OY).
+let VW=SW,VH=SH,ZM=1; // what is visible at the current zoom: the base view (SW x SH) divided by the zoom
 const cam={x:OX,y:OY,tx:OX,ty:OY}; // top-left of what the player sees, in world px
 const viewBottom=()=>Math.min(H-4,cam.y+VH-5);
 const onScreen=(o,m)=>{m=m||0;return o.x>=cam.x-m&&o.x<=cam.x+VW+m&&o.y>=cam.y-m&&o.y<=cam.y+VH+m};
@@ -324,6 +326,7 @@ function think(c){
   if(c.energy<.2||(night&&(c.energy<.75||law('curfew')))){
     goRest(c);return;
   }
+  if(careThink(c,true))return; // filthy or bored comes before the comfortable errands: in a big colony those would fill the whole day
   if(c.food<.55){
     if(S.foods.length){const f=nearest(S.foods,c);if(dist(f,c)<45){c.tid=f.id;go(c,f.x,f.y);c.state='toFood';c.t=12;return}}
     if(S.granary>=.5&&(c.age<ADULT||c.food<.3||S.feast||!S.cr.some(o=>o.job==='courier'&&o!==c))){const hp=homePt();go(c,hp.x+rnd(-6,6),hp.y+rnd(-2,4));c.state='toGranary';c.t=14;return}
@@ -439,7 +442,7 @@ function update(c,dt){
 }
 
 let fid=1;
-function spawnFood(x,y,k,by){S.foods.push({id:fid++,x,y,k:k||pick(FOODK),by:by||''})}
+function spawnFood(x,y,k,by){S.foods.push({id:fid++,x,y,k:k||pick(FOODK),by:by||''});if(S.foods.length>90)S.foods.splice(0,S.foods.length-90)}
 function unlockCustoms(){
   CUSTOMS.forEach(cu=>{
     if(!S.cust[cu.k]&&S.culture>=cu.at){
@@ -500,9 +503,9 @@ function stayerBuild(instant){
   }
   const aff=q=>!canBuild(q)||matOK(q),pp=S.cr.length;
   if(!k){
-    if(pp>=6&&!n('bath')&&aff('bath')&&S.glow>=BUILD.bath.c*1.3)k='bath';
+    if(pp>=6&&n('bath')<Math.ceil(pp/30)&&aff('bath')&&S.glow>=BUILD.bath.c*1.3)k='bath';
     else if(pp>=8&&!n('store')&&aff('store'))k='store';
-    else if(pp>=8&&!n('play')&&aff('play'))k='play';
+    else if(pp>=8&&n('play')<Math.ceil(pp/36)&&aff('play'))k='play';
     else if(pp>=7&&!n('campfire')&&aff('campfire'))k='campfire';
     else if(pp>=9&&n('slide')<1+Math.floor(pp/50)&&aff('slide'))k='slide';
     else if(pp>=11&&n('dock')<1+Math.floor(pp/60)&&aff('dock'))k='dock';
@@ -699,7 +702,7 @@ function catchUp(real){
   if(S.cust.counting)addLog('They know this is visit number '+S.visits+'.',true);
   unlockCustoms();milestoneTick();
 }
-function ser(){S.t=Date.now();S.cam=[Math.round(cam.x),Math.round(cam.y)];return JSON.stringify(S,(k,v)=>typeof v==='number'&&v%1?Math.round(v*1000)/1000:v)}
+function ser(){S.t=Date.now();S.cam=[Math.round(cam.x),Math.round(cam.y)];S.zm=ZM;return JSON.stringify(S,(k,v)=>typeof v==='number'&&v%1?Math.round(v*1000)/1000:v)}
 function loadStr(str){
   try{
     const o=JSON.parse(str);if(!o||o.v!==1||!Array.isArray(o.cr)||!o.cr.length)return null;
@@ -757,7 +760,7 @@ function assignJobs(){
   pool.sort((a,b)=>a.age-b.age||a.id-b.id);set(nCo,'courier');
   const keep=Math.max(Math.ceil(ad.length*(S.granary>25?.27:.34)),S.granary<8&&ad.length>6?pool.length:0),set2=(n,j)=>{for(let i=0;i<n&&pool.length>keep;i++)pool.shift().job=j};
   {const nd=S.b.filter(b=>b.t==='dock').length;if(nd)set2(Math.min(nd*2,Math.max(1,Math.floor(ad.length/6))),'fisher')}
-  if(T('gentle'))set2(Math.max(1,Math.floor(ad.length/10)),'carer');
+  if(T('gentle'))set2(Math.max(1,Math.floor(ad.length/10),Math.ceil(S.cr.filter(c=>c.age<ADULT).length/6)),'carer');
   // Wood, stone and crafting may dip into the farmers' share while the granary is safe: without wood there are no fires, no huts, no planks and no clinic
   const lo=S.granary>=12?Math.floor(keep*.6):keep,set3=(n,j)=>{for(let i=0;i<n&&pool.length>lo;i++)pool.shift().job=j};
   const cr=()=>set3(Math.min(crafterSlots(),Math.max(1,Math.floor(pool.length/2))),'crafter');
@@ -1365,9 +1368,10 @@ function careUpdate(c,dt){
   if(c.sick>0&&S.b.length){const cl=nearest(S.b.filter(b=>b.t==='clinic'),c);if(cl&&dist(cl,c)<18){c.sick-=dt*2.2;c.hp=Math.min(1,c.hp+dt*.004)}}
   const sl=c.state==='sleep',tr=c.tr,e=EM[c.id];
   const working=c.state==='work'||/^j_/.test(c.state);
-  c.clean=clamp(c.clean-dt*.0022*(working?1.4:1)*(1.3-tr.tidy*.6)*(S.weather==='rain'?1.3:1),0,1);
-  if(!sl){c.fun=clamp(c.fun-dt*.0026,0,1);c.cur=clamp(c.cur+dt*.0022*(.4+tr.curious),0,1)}
-  c.soc=clamp(c.soc-dt*(sl?.0008:.0028)*(.5+tr.social),0,1);
+  const af=c.age>=ADULT?.6:1; // the grown look after themselves and need far less of you than the young do
+  c.clean=clamp(c.clean-dt*.0022*af*(working?1.4:1)*(1.3-tr.tidy*.6)*(S.weather==='rain'?1.3:1),0,1);
+  if(!sl){c.fun=clamp(c.fun-dt*.0026*af,0,1);c.cur=clamp(c.cur+dt*.0022*(.4+tr.curious),0,1)}
+  c.soc=clamp(c.soc-dt*(sl?.0008:.0028)*af*(.5+tr.social),0,1);
   if(c.clean<.12&&!(c.sick>0)&&R()<dt*.0006){c.sick=90;if(R()<.5)addLog(c.name+' has been dirty for too long and has gone grey.')}
   if(c.food<.08||c.water<.08){c.mm.neglect+=dt/10;opin(c,-dt*.0008);pl('hungryS',dt)}
   else if(c.joy>.6&&c.food>.4)opin(c,dt*.00008);
@@ -1384,20 +1388,33 @@ function careUpdate(c,dt){
     }
   }
 }
-function careThink(c){
+// urg: called before the ordinary errands, so a filthy or bored one goes to the bath or the playground even in a busy colony
+function careThink(c,urg){
   const tr=c.tr;if(!tr)return false;
-  if(c.sick>0){const cl=nearest(S.b.filter(b=>b.t==='clinic'),c);if(cl&&dist(cl,c)>14){go(c,cl.x+rnd(-4,4),cl.y+rnd(5,8));c.state='wander';c.t=10;return true}}
-  if(lakeThink(c))return true;
-  if(c.clean<.28+tr.tidy*.12){
+  if(urg&&c.sick>0)return false;
+  if(!urg){
+    if(c.sick>0){const cl=nearest(S.b.filter(b=>b.t==='clinic'),c);if(cl&&dist(cl,c)>14){go(c,cl.x+rnd(-4,4),cl.y+rnd(5,8));c.state='wander';c.t=10;return true}}
+    if(lakeThink(c))return true;
+  }
+  const ad=c.age>=ADULT;
+  // the grown go early, while they are only a little grubby; the young wait until they are properly dirty and rely on someone looking after them
+  const cw=urg?.2:ad?.5+tr.tidy*.1:.28+tr.tidy*.12,fw=urg?.14:ad?.42:.3;
+  if(c.clean<cw){
     const bh=nearest(S.b.filter(b=>b.t==='bath'),c);
     if(bh){go(c,bh.x+rnd(-3,3),bh.y+6);c.state='toWash';c.t=14;return true}
-    if(tr.tidy>.5&&S.pond>.1){const wp=waterPt(c);go(c,wp.x,wp.y);c.state='toWash';c.t=14;return true}
+    if(S.pond>.1&&(tr.tidy>.5||urg||ad)){const wp=waterPt(c);go(c,wp.x,wp.y);c.state='toWash';c.t=14;return true}
   }
-  if(c.fun<.3&&R()<.7){
+  if(c.fun<fw&&(urg||R()<.7)){
     const pg=nearest(S.b.filter(b=>b.t==='play'),c);
     if(pg)go(c,pg.x+rnd(-8,8),pg.y+rnd(2,8));
     else{const pal=nearest(S.cr.filter(o=>o!==c&&o.state!=='sleep'),c);if(pal)go(c,pal.x+rnd(-5,5),pal.y+rnd(-3,3));else{const q=wanderPt(c);go(c,q.x,q.y)}}
     c.state='toPlay';c.t=12;return true;
+  }
+  if(urg)return false;
+  // a parent sees to their own little ones
+  if(ad&&c.kids&&c.kids.length&&R()<.6){
+    const k=c.kids.map(byId).find(x=>x&&x.age<ADULT&&x.state!=='sleep'&&!inBed(x)&&!needy(x)&&(x.clean<.55||x.fun<.5||x.soc<.5));
+    if(k){c.tid=k.id;go(c,k.x+rnd(-3,3),k.y+rnd(-2,2));c.state='j_care';c.t=12;return true}
   }
   if(c.soc<.3&&S.cr.length>1&&R()<.7){
     const o=nearest(S.cr.filter(x=>x!==c&&x.state!=='sleep'),c);
@@ -1455,7 +1472,7 @@ function careCatchUp(real){
   const bath=S.b.some(b=>b.t==='bath'),play=S.b.some(b=>b.t==='play'||b.t==='slide'||b.t==='board');
   S.cr.forEach(c=>{
     if(!c.tr)initCare(c);
-    c.clean=bath?Math.max(c.clean,.7):clamp(c.clean-h*.22*(1.3-c.tr.tidy*.6)*.6,.25,1);
+    c.clean=bath?Math.max(c.clean,.7):clamp(c.clean-h*.22*(1.3-c.tr.tidy*.6)*.6*(c.age>=ADULT?.6:1),.25,1);
     c.fun=play?Math.max(c.fun,.6):clamp(c.fun-h*.18,.05,1);
     c.soc=clamp(c.soc-h*.05,.1,1);
     if(c.sf!==undefined){c.sf+=(.6-c.sf)*.5;c.cm+=(.6-c.cm)*.5}
@@ -1472,7 +1489,7 @@ function careAct(c,a){
   if(!c.tr)initCare(c);
   if(a==='pet'||a==='wash'||a==='feed')coin('hand');
   if(a==='feed'){
-    if(S.foodStock<1)return;S.foodStock-=1;
+    // hand feeding is unlimited: the store is only a count, it never empties
     c.food=clamp(c.food+.45,0,1);c.joy=clamp(c.joy+.12,0,1);c.mm.fed++;opin(c,.04);pl('fed');emote(c,'food',2);
   }else if(a==='wash'){
     const need=c.clean<.6;c.clean=1;c.mm.washed++;pl('washed');
@@ -1728,6 +1745,23 @@ function autoCare(o,by){
   if(did){o.joy=clamp(o.joy+.08,0,1);emote(o,did==='wash'?'sparkle':did==='play'?'note':'heart',2);if(by){by.joy=clamp(by.joy+.02,0,1)}pl('autoCare')}
   return did;
 }
+// what a carer or a parent does for a child: wash them if they are grubby, give them something to eat, then play with them or sit beside them
+function nurture(o,by){
+  const did=[];
+  if(o.clean<.7){o.clean=1;did.push('wash')}
+  if(o.food<.5&&S.granary>=.5){const x=Math.min(.35,S.granary);S.granary-=x*.5;o.food=clamp(o.food+x,0,1);did.push('feed')}
+  let main='';
+  if(o.fun<.7){o.fun=clamp(o.fun+.6,0,1);by.fun=clamp(by.fun+.2,0,1);main='play'}
+  else if(o.soc<.7){main='sit'}
+  o.soc=clamp(o.soc+.4,0,1);by.soc=clamp(by.soc+.25,0,1);
+  if(!did.length&&!main)return '';
+  o.joy=clamp(o.joy+.12,0,1);by.joy=clamp(by.joy+.04,0,1);
+  emote(o,main==='play'?'note':did[0]==='wash'?'sparkle':did[0]==='feed'?'food':'heart',2.4);
+  remember(o,main==='play'?'play':'joy',o.x,o.y,.5);
+  if(ui.hooks.bond)ui.hooks.bond(by,o,2);
+  pl('autoCare');pl('nurture');
+  return main||did[0];
+}
 function econThink(c,jo){
   const j=jo||c.job;
   if(j==='woodcutter'||j==='miner'){
@@ -1740,7 +1774,9 @@ function econThink(c,jo){
     const b=nearest(sites,c);c.tid=bid(b);go(c,b.x+rnd(-4,4),b.y+rnd(5,8));c.state='j_craft';c.t=14;return true;
   }
   if(j==='carer'){
-    const o=S.cr.filter(x=>x!==c&&x.state!=='sleep'&&(x.clean<.4||x.fun<.4||x.soc<.4)).sort((a,b)=>dist(a,c)-dist(b,c))[0];
+    // the little ones come first: they cannot look after themselves. The grown are only seen to when they are really low.
+    const low=x=>Math.min(x.clean,x.fun,x.soc,x.age<ADULT?x.food+.1:1);
+    const o=S.cr.filter(x=>x!==c&&x.state!=='sleep'&&!inBed(x)&&!needy(x)&&(x.age<ADULT?(x.clean<.62||x.fun<.62||x.soc<.62||x.food<.45):(x.clean<.3||x.fun<.25||x.soc<.25))).sort((a,b)=>(dist(a,c)+(a.age<ADULT?0:140)+low(a)*60)-(dist(b,c)+(b.age<ADULT?0:140)+low(b)*60))[0];
     if(!o)return false;
     c.tid=o.id;go(c,o.x+rnd(-3,3),o.y+rnd(-2,2));c.state='j_care';c.t=12;return true;
   }
@@ -1777,7 +1813,10 @@ function econArrive(c){
   }
   if(s==='j_care'){
     const o=byId(c.tid);
-    if(o&&dist(o,c)<14)autoCare(o,c);
+    if(o&&dist(o,c)<14){
+      const did=o.age<ADULT?nurture(o,c):autoCare(o,c);
+      if(did==='play'&&!needy(o)){c.state='play';c.t=rnd(3,5);c.tx=c.x;c.ty=c.y;o.state='play';o.t=rnd(3,5);o.tx=o.x;o.ty=o.y;return true}
+    }
     c.state='hold';c.t=rnd(2,4);return true;
   }
   return false;
@@ -2201,8 +2240,8 @@ function drawFx(){
   const f=ui.fx;if(!f)return;
   f.t-=1/60;if(f.t<=0){ui.fx=null;return}
   const k=f.t/f.d;
-  for(let i=0;i<7;i++){const y=Math.floor(R()*VH),h=2+Math.floor(R()*5),dx=Math.round((R()-.5)*14*k);cx.drawImage(cv,0,y,VW,h,dx,y,VW,h)}
-  cx.globalAlpha=.1*k;cx.fillStyle='#b496ff';cx.fillRect(0,0,VW,VH);cx.globalAlpha=1;
+  for(let i=0;i<7;i++){const y=Math.floor(R()*SH),h=2+Math.floor(R()*5),dx=Math.round((R()-.5)*14*k),sk=cv.width/SW;cx.drawImage(cv,0,y*sk,cv.width,h*sk,dx,y,SW,h)}
+  cx.globalAlpha=.1*k;cx.fillStyle='#b496ff';cx.fillRect(0,0,SW,SH);cx.globalAlpha=1;
 }
 function pressWork(c){
   c.press=S.time+240;c.joy=clamp(c.joy-.25,0,1);opin(c,-.18);c.mm.harmed++;pl('forced');
@@ -2324,7 +2363,7 @@ function drawRain(t,l,vx,vy,on){
   const burst=S.sign&&S.sign.k==='rain'?.9:0,tg=on||S.storm>0?1+burst+(S.storm>0?.5:0):0;
   ui.rk=(ui.rk||0)+(tg-(ui.rk||0))*Math.min(1,dt*(tg>(ui.rk||0)?1.6:.7));
   const k=ui.rk;if(k<.02)return;
-  const n=Math.floor(150*k),near=mixc(l);
+  const zd=clamp(1/ZM,.3,1.6),n=Math.floor(150*k*zd),near=mixc(l);
   // sheets of drops: two depths, the far ones thinner and slower
   for(let i=0;i<n;i++){
     const far=i%3===0,v=(far?70:120)+rh(i*3.1)*50,len=far?3:5;
@@ -2335,7 +2374,7 @@ function drawRain(t,l,vx,vy,on){
   }
   // splashes on the ground
   cx.fillStyle=near[1];
-  const sn=Math.floor(60*Math.min(1.4,k));
+  const sn=Math.floor(60*Math.min(1.4,k)*zd);
   for(let i=0;i<sn;i++){
     const ph=(t*1.9+rh(i*5.3))%1,px=vx+Math.floor(rh(i*2.9+7)*VW),py=vy+Math.floor(rh(i*4.1+3)*VH);
     if(py<GY+3||ph>.4)continue;
@@ -2378,8 +2417,8 @@ function drawWeather(t,l,vx,vy){
 }
 function render(t){
   const l=light(),night=isNight();
-  const vx=Math.round(cam.x),vy=Math.round(cam.y);
-  cx.setTransform(1,0,0,1,-vx,-vy);
+  const vx=Math.round(cam.x),vy=Math.round(cam.y),SK=cv.width/SW,K=SK*ZM; // K canvas pixels per world pixel: always a whole number at the zoom levels
+  cx.setTransform(K,0,0,K,-vx*K,-vy*K);
   cx.fillStyle=mix('#0a1020','#4f8594',l);cx.fillRect(0,0,W,GY);
   cx.fillStyle=mix('#12201a','#35603f',l);cx.fillRect(0,GY,W,H-GY);
   cx.fillStyle=mix('#0e1a14','#2a4f36',l);cx.fillRect(0,GY,W,1);
@@ -2424,13 +2463,13 @@ function render(t){
     if(Math.random()<.015){cx.fillStyle='#fff';cx.globalAlpha=.3;cx.fillRect(vx,vy,VW,VH)}
     cx.globalAlpha=1;
   }
-  cx.setTransform(1,0,0,1,0,0);
+  cx.setTransform(SK,0,0,SK,0,0);
   drawSkyWindow(t);drawFx();
   ui.bubbles.forEach(placeBub);
 }
 function placeBub(el){const c=el._c;if(!c)return;el.style.left=clamp((c.x-cam.x)/VW*100,8,92)+'%';el.style.top=clamp((c.y-8-cam.y)/VH*100,8,100)+'%';el.style.visibility=onScreen(c,6)?'visible':'hidden'}
 ui.hooks.bubble=(c,word,k)=>{
-  if(!onScreen(c,16))return;
+  if(!onScreen(c,16)||(ZM<1&&ui.bubbles.length>8))return;
   const el=document.createElement('span');
   el.className='bub'+(k==='you'||k==='watch'||k==='eng'?' you':'')+(k==='eng'?' eng':'');
   el.textContent=k==='eng'?word:fmt(word);el._c=c;
@@ -2513,7 +2552,7 @@ function inspect(){
    +(bondText(c)?'<div class="mono">'+esc(bondText(c))+'</div>':'')
    +(L?'<div>Pull toward the other side<div class="bar hope"><i style="width:'+Math.round(c.hope*100)+'%"></i></div></div>':'')
    +'<div class="mono">Says: '+esc(w||'nothing yet')+'</div>'
-   +'<div class="acts"><button data-a="feed"'+(S.foodStock<1?' disabled':'')+'>Feed</button><button data-a="wash">Wash</button><button data-a="pet">Pet</button><button data-a="play">Play</button><button data-a="follow">'+(ui.follow===c.id?'Stop following':'Follow')+'</button><button data-a="protect"'+(S.glow<8?' disabled':'')+'>Protect (8)</button>'+(L?'<button data-a="stay">Ask them to stay</button>'+(win&&c.hope>.5?'<button data-a="open">Open the way</button>':''):'')
+   +'<div class="acts"><button data-a="feed">Feed</button><button data-a="wash">Wash</button><button data-a="pet">Pet</button><button data-a="play">Play</button><button data-a="zoom">'+(ZM>=3&&ui.follow===c.id?'Zoom out':'Zoom in on them')+'</button><button data-a="follow">'+(ui.follow===c.id?'Stop following':'Follow')+'</button><button data-a="protect"'+(S.glow<8?' disabled':'')+'>Protect (8)</button>'+(L?'<button data-a="stay">Ask them to stay</button>'+(win&&c.hope>.5?'<button data-a="open">Open the way</button>':''):'')
    +(c.sick>0?'<button data-a="tend"'+(S.glow<5?' disabled':'')+'>Tend to them (5 glow)</button>':'')
    +(c.age>=ADULT&&!S.book&&hasChurch()?'<button data-a="book">Entrust the Book</button>':'')
    +'<button class="danger'+(ui.killC===c.id?' on':'')+'" data-a="kill"'+(S.cr.length<=1?' disabled':'')+'>'+(ui.killC===c.id?'Really kill?':'Kill')+'</button>'
@@ -2532,6 +2571,7 @@ function inspAct(e){
   if(a==='demolish'){const bb=S.b.find(x=>x.id===ui.selB);if(bb){if(ui.killB===bb.id)demolish(bb);else ui.killB=bb.id}ui.isig='';inspect();return}
   const c=S.cr.find(x=>x.id===ui.sel);if(!c)return;
   if(a==='protect'){const r=protectAt(c.x,c.y,20,8,8);if(r)flashFood(r);ui.isig='';inspect();return}
+  if(a==='zoom'){if(ZM>=3&&ui.follow===c.id)zoomOut();else zoomToCreature(c);return}
   if(a==='follow'){ui.follow=ui.follow===c.id?0:c.id;if(ui.follow)camTo(c.x,c.y);ui.isig='';inspect();return}
   if(a==='kill'){ui.sacC=0;if(ui.killC===c.id){ui.killC=0;killC(c)}else ui.killC=c.id}
   else if(a==='sac'){ui.killC=0;if(ui.sacC===c.id){ui.sacC=0;sacrifice(c)}else ui.sacC=c.id}
@@ -2541,26 +2581,48 @@ function inspAct(e){
 $('inspect').onclick=inspAct;$('quick').onclick=inspAct;
 function worldPos(e){
   const r=cv.getBoundingClientRect();
-  return {x:cam.x+(e.clientX-r.left)/r.width*VW,y:cam.y+(e.clientY-r.top)/r.height*VH};
+  return {x:Math.round(cam.x)+(e.clientX-r.left)/r.width*VW,y:Math.round(cam.y)+(e.clientY-r.top)/r.height*VH};
 }
-let drag=null;
+let drag=null,pin=null;const ptrs=new Map(); // one finger pans or taps, two fingers pinch to zoom
 cv.addEventListener('pointerdown',e=>{
   try{cv.setPointerCapture(e.pointerId)}catch(_){}
+  ptrs.set(e.pointerId,{x:e.clientX,y:e.clientY});
+  if(ptrs.size>=2){
+    const [p,q]=[...ptrs.values()];drag=null;
+    pin={d:Math.hypot(p.x-q.x,p.y-q.y)||1};return;
+  }
+  if(pin)return;
   drag={id:e.pointerId,x:e.clientX,y:e.clientY,cx:cam.x,cy:cam.y,moved:false,ev:{clientX:e.clientX,clientY:e.clientY}};
 });
 cv.addEventListener('pointermove',e=>{
+  if(ptrs.has(e.pointerId))ptrs.set(e.pointerId,{x:e.clientX,y:e.clientY});
+  if(pin){
+    if(ptrs.size<2)return;
+    const [p,q]=[...ptrs.values()],d=Math.hypot(p.x-q.x,p.y-q.y)||1,k=d/pin.d;
+    if(k>1.3||k<1/1.3){zoomStep(k>1?1:-1,...(w=>[w.x,w.y])(worldPos({clientX:(p.x+q.x)/2,clientY:(p.y+q.y)/2})));pin.d=d}
+    return;
+  }
   if(!drag||e.pointerId!==drag.id)return;
   const r=cv.getBoundingClientRect(),dx=e.clientX-drag.x,dy=e.clientY-drag.y;
   if(!drag.moved&&Math.hypot(dx,dy)>7)drag.moved=true;
   if(drag.moved){if(ui.follow){ui.follow=0;ui.isig=''}camSet(drag.cx-dx/r.width*VW,drag.cy-dy/r.height*VH,true)}
 });
 function endDrag(e,cancel){
+  ptrs.delete(e.pointerId);
+  if(pin){if(!ptrs.size)pin=null;return}
   if(!drag||e.pointerId!==drag.id)return;
   const d=drag;drag=null;
   if(!d.moved&&!cancel)worldTap(d.ev);
 }
 cv.addEventListener('pointerup',e=>endDrag(e,false));
 cv.addEventListener('pointercancel',e=>endDrag(e,true));
+let wheelAcc=0;
+cv.addEventListener('wheel',e=>{
+  e.preventDefault();
+  wheelAcc+=e.deltaY*(e.deltaMode===1?33:1);
+  if(Math.abs(wheelAcc)>=60){const w=worldPos(e);zoomStep(wheelAcc<0?1:-1,w.x,w.y);wheelAcc=0}
+},{passive:false});
+let tapId=0,tapT=0;
 function worldTap(e){
   const p=worldPos(e);
   if(ui.protect){ui.protect=false;const r=protectAt(p.x,p.y,26,12,12);if(r)flashFood(r);updateMeters();return}
@@ -2570,12 +2632,14 @@ function worldTap(e){
     ui.pendWhy=why==='glow'||why==='res'?'You cannot afford that yet.':BUILD[ui.build].shore?'It has to go right at the lake shore (the green dots).':'No room there. Tap elsewhere.';
     setMode();return;
   }
-  const c=nearest(S.cr.filter(x=>!inBed(x)),p);
-  if(c&&dist(c,p)<9){ui.sel=ui.sel===c.id?0:c.id;ui.selB=0;ui.killC=0;inspect();tapReact(c);say(c,pick(Object.keys(c.lex)),true);return}
+  let c=null,cd=1e9;for(const x of S.cr){if(inBed(x))continue;const d=Math.hypot(x.x-p.x,x.y-3-p.y);if(d<cd){cd=d;c=x}} // aim at the middle of the body, not the feet
+  const hit=clamp(9/Math.sqrt(ZM),5.5,13); // reach in world pixels: about the same size on the screen at every zoom
+  if(c&&cd<hit&&tapId===c.id&&Date.now()-tapT<420){tapId=0;zoomToCreature(c);tapReact(c);return}
+  if(c&&cd<hit){tapId=c.id;tapT=Date.now();ui.sel=ui.sel===c.id?0:c.id;ui.selB=0;ui.killC=0;inspect();tapReact(c);say(c,pick(Object.keys(c.lex)),true);return}
   const sb=S.b.filter(b=>Math.abs(p.x-b.x)<=(FOOT[b.t]||6)&&p.y>b.y-14&&p.y<b.y+5).sort((a,b)=>dist(a,p)-dist(b,p))[0];
   if(sb){ui.sel=0;ui.selB=bid(sb);ui.killB=0;ui.isig='';inspect();return}
   ui.sel=0;ui.selB=0;ui.killC=0;inspect();
-  if(S.foodStock>=1&&p.y>GY+2){S.foodStock-=1;{const hn=nearest(S.cr.filter(o=>o.food<.7),p);spawnFood(p.x,p.y,hn&&dist(hn,p)<50?hn.pf:null,'you')}pl('tapFed');habitTap(p);S.cr.forEach(o=>{if(o.food<.7&&R()<.6&&o.state!=='sleep')o.t=0})}
+  if(p.y>GY+2){{const hn=nearest(S.cr.filter(o=>o.food<.7),p);spawnFood(p.x,p.y,hn&&dist(hn,p)<50?hn.pf:null,'you')}pl('tapFed');habitTap(p);S.cr.forEach(o=>{if(o.food<.7&&R()<.6&&o.state!=='sleep')o.t=0})}
 }
 $('bProt').onclick=()=>{ui.protect=!ui.protect;if(ui.protect){ui.build=null;ui.pend=null;setMode()}updateMeters()};
 $('bSing').onclick=()=>{
@@ -2590,7 +2654,6 @@ let ffT=0;
 function flashFood(t){$('bFoodT').textContent=t;clearTimeout(ffT);ffT=setTimeout(()=>{$('bFoodT').textContent='Tap world to feed'},1800)}
 $('bFood').onclick=()=>{
   $('bFood').blur();
-  if(S.foodStock<1){flashFood('No food stored');return}
   let c=S.cr.find(x=>x.id===ui.sel);
   if(!c||c.food>.9)c=S.cr.filter(x=>x.food<.7).sort((a,b)=>a.food-b.food)[0];
   if(!c){flashFood('Nobody is hungry');return}
@@ -2878,7 +2941,7 @@ function quickBar(c,bb){
   const q=$('quick');
   if(!c&&!bb){if(!q.hidden)q.hidden=true;ui.qsig='';return}
   let h,st;
-  if(c){st=needWord(c);h='<span class="qn"><b>'+esc(c.name)+'</b><i></i></span><button data-a="feed"'+(S.foodStock<1?' disabled':'')+'>Feed</button><button data-a="wash">Wash</button><button data-a="pet">Pet</button><button data-a="play">Play</button><button data-a="more" aria-label="Full card"><span class="mw">More</span><span class="mi">…</span></button>'}
+  if(c){st=needWord(c);h='<span class="qn"><b>'+esc(c.name)+'</b><i></i></span><button data-a="feed">Feed</button><button data-a="wash">Wash</button><button data-a="pet">Pet</button><button data-a="play">Play</button><button data-a="zoom" aria-label="Zoom in on them"><span class="mw">Zoom</span><span class="mi">+</span></button><button data-a="more" aria-label="Full card"><span class="mw">More</span><span class="mi">…</span></button>'}
   else{st=bStatus(bb).split('. ')[0];h='<span class="qn"><b>'+esc(BUILD[bb.t].n)+'</b><i></i></span><button data-a="more">Details</button><button data-a="bclose">Close</button>'}
   q.hidden=false;
   if(h!==ui.qsig){ui.qsig=h;q.innerHTML=h}
@@ -2891,6 +2954,32 @@ function camSet(x,y,instant){
   if(instant){cam.x=x;cam.y=y}
 }
 function camTo(wx,wy,instant){camSet(wx-VW/2,wy-VH/2,instant)}
+// ----- zoom: every level is a whole number of canvas pixels per world pixel, so the pixel art stays crisp
+const ZLV=[.5,1,1.5,2,3,4,6];
+function zIdx(){let b=0;ZLV.forEach((z,i)=>{if(Math.abs(z-ZM)<Math.abs(ZLV[b]-ZM))b=i});return b}
+function updateZoomUI(){
+  const i=zIdx(),a=document.querySelector('#zoom [data-z="1"]'),b=document.querySelector('#zoom [data-z="-1"]');
+  if(a)a.disabled=i>=ZLV.length-1;if(b)b.disabled=i<=0;
+}
+// zoom to a level, keeping the world point (wx,wy) where it is on the screen
+function setZoom(z,wx,wy){
+  z=ZLV.reduce((m,q)=>Math.abs(q-z)<Math.abs(m-z)?q:m,1);
+  if(z===ZM)return false;
+  if(wx===undefined){wx=cam.x+VW/2;wy=cam.y+VH/2}
+  const fx=(wx-cam.x)/VW,fy=(wy-cam.y)/VH;
+  ZM=z;VW=SW/z;VH=SH/z;
+  camSet(wx-fx*VW,wy-fy*VH,true);
+  ui.isig='';ui.qsig='';updateZoomUI();updatePan();return true;
+}
+function zoomStep(d,wx,wy){return setZoom(ZLV[clamp(zIdx()+d,0,ZLV.length-1)],wx,wy)}
+// look closely at one Dimling: zoom in on them and keep following
+function zoomToCreature(c){
+  ui.sel=c.id;ui.selB=0;ui.killC=0;
+  if(ZM<3)setZoom(4,c.x,c.y);
+  ui.follow=c.id;camTo(c.x,c.y,true);ui.isig='';inspect();
+}
+function zoomOut(){ui.follow=0;setZoom(1);ui.isig='';inspect()}
+document.querySelectorAll('#zoom button').forEach(b=>b.addEventListener('click',()=>{zoomStep(+b.dataset.z);b.blur()}));
 function camStep(dt){
   if(ui.follow){const fc=byId(ui.follow);if(fc&&ui.sel===ui.follow)camTo(fc.x,fc.y);else ui.follow=0}
   const k=Math.min(1,dt*9);
@@ -2900,7 +2989,7 @@ function camStep(dt){
 }
 function centerOnColony(instant){const c=colonyC();camTo(c.x,c.y,instant)}
 let panT=0;
-function panDir(d,step){camSet(cam.tx+(d==='e'?step:d==='w'?-step:0),cam.ty+(d==='s'?step:d==='n'?-step:0))}
+function panDir(d,step){step=step*VW/SW;camSet(cam.tx+(d==='e'?step:d==='w'?-step:0),cam.ty+(d==='s'?step:d==='n'?-step:0))} // the step is a share of the view, so it suits every zoom
 function stopPan(){if(panT){clearInterval(panT);panT=0}}
 document.querySelectorAll('#pan button').forEach(b=>{
   const d=b.dataset.d;
@@ -2915,7 +3004,8 @@ function updatePan(){
 document.addEventListener('keydown',e=>{
   if(e.ctrlKey||e.metaKey||e.altKey)return;
   const t=e.target;if(t&&/^(INPUT|TEXTAREA|SELECT)$/.test(t.tagName))return;
-  const m={w:'n',a:'w',s:'s',d:'e'}[(e.key||'').toLowerCase()];if(m)panDir(m,48);
+  const k=(e.key||'').toLowerCase();if(k==='+'||k==='='){zoomStep(1);return}if(k==='-'||k==='_'){zoomStep(-1);return}
+  const m={w:'n',a:'w',s:'s',d:'e'}[k];if(m)panDir(m,48);
 });
 const mini=$('mini'),mg=mini.getContext('2d'),MK=72/W;
 function drawMini(){
@@ -3486,9 +3576,9 @@ function drawSkyWindow(t){
   if(k.state==='ask')a=.35+.15*Math.sin(t*5);
   else a=Math.min(1,e/1.2)*Math.min(1,Math.max(0,(k.dur-e)/1.5))*(k.state==='fail'?.8:.95);
   if(a<=.01)return;
-  const w=EW*2,h=EH*2,x=Math.round(VW/2-w/2),y=3;
+  const w=EW*2,h=EH*2,x=Math.round(SW/2-w/2),y=3;
   cx.save();
-  const g=cx.createRadialGradient(VW/2,y+h/2,6,VW/2,y+h/2,w*.75);g.addColorStop(0,'rgba(180,150,255,.30)');g.addColorStop(1,'rgba(180,150,255,0)');
+  const g=cx.createRadialGradient(SW/2,y+h/2,6,SW/2,y+h/2,w*.75);g.addColorStop(0,'rgba(180,150,255,.30)');g.addColorStop(1,'rgba(180,150,255,0)');
   cx.globalAlpha=a;cx.fillStyle=g;cx.fillRect(x-30,0,w+60,h+y+24);
   if(k.state!=='ask'&&EYE.oc){
     cx.imageSmoothingEnabled=false;
@@ -5463,7 +5553,7 @@ function updateMeters(){
   $('mPop').textContent=S.cr.length;
   $('mCul').textContent=Math.floor(S.culture);
   $('mAtt').textContent=Math.round(S.attn*100)+'%';
-  $('foodN').textContent=Math.floor(S.foodStock);
+  $('foodN').textContent='∞';
   $('split').textContent='Stayers '+S.cr.filter(c=>c.want==='stay').length+' · Leavers '+S.cr.filter(c=>c.want==='leave').length+(S.left?' · Gone '+S.left:'')+(S.deaths?' · Lost '+S.deaths:'')+' · Mood '+Math.round(S.cr.reduce((a,c)=>a+c.joy,0)/S.cr.length*100)+'% · Pond '+Math.round(S.pond*100)+'% · Food '+Math.floor(S.granary)+' · Faith '+Math.round(S.cr.reduce((a,c)=>a+c.faith,0)/S.cr.length*100)+'%';
   const p=phase(),per=p<.1?'dawn':p<.6?'day':p<.75?'dusk':p<.95?'night':'dawn';
   $('clock').textContent='Day '+(S.day+1)+' · '+per+' · '+['stirring','gathering','devoted','attentive'][tier()]+(S.feast?' · Feast':'')+(ui.speed>1?' · ×'+ui.speed:'')+(S.weather!=='clear'?' · '+WEATHER[S.weather].n:'')+(tempWord(S.temp===undefined?.5:S.temp)!=='mild'?' · '+tempWord(S.temp):'');
@@ -5533,7 +5623,7 @@ setInterval(()=>{if(S&&!document.hidden)saveAll(false)},10000);
     delete S.concepts.before;if(S.seen)delete S.seen.before;S.cr.forEach(c=>{delete c.lex.before;delete c.old;delete c.fl});
     S.cr.forEach((c,i)=>{if(!c.want){initFaith(c);if(i===0)c.want='stay';if(i===1)c.want='leave'}});
     if(!best.wnodes&&hadNodes){S.wnodes=0;addWorldNodes()}rebuildOB();
-    if(best.cam&&best.wv===2)camSet(best.cam[0],best.cam[1],true);else centerOnColony(true);
+    if(best.cam&&best.wv===2){if(best.zm)setZoom(best.zm);camSet(best.cam[0],best.cam[1],true)}else centerOnColony(true);
     setLifeDays(S.lifeDays||90);runMigrations(from);
     if(ui.restoredNote)addLog('Your latest save could not be read, so the previous copy was restored. A little time may have been lost.');
     catchUp((Date.now()-best.t)/1000);onReturn((Date.now()-best.t)/1000);ui.hooks.nav();
