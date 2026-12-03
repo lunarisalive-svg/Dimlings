@@ -180,7 +180,7 @@ td.w{font-family:var(--mono);color:var(--glow);white-space:nowrap}
 <section id="p-build" class="panel" hidden><div class="bgrid" id="buildGrid"></div></section>
 <p class="foot" id="saveNote">Your colony keeps living between visits.</p>
 <details id="sndBox"><summary>Sound</summary><p class="foot" id="sndNote"></p><label class="foot">Volume <input id="sndVol" type="range" min="0" max="100" step="1" aria-label="Volume"></label> <span class="mono" id="sndPct"></span><div class="mrow"><button id="sndMute">Mute</button><button id="sndTest">Play a test chime</button></div></details>
-<details id="move"><summary>Colonies, backup and moving</summary><div id="slots"></div><div id="keepRow" hidden><p class="foot" id="keepInfo"></p><div class="mrow"><button id="keepGo">Bring it back</button></div></div><div id="newCol" hidden><p class="foot" id="newHead"></p><label class="foot">Kind <select id="newKind"><option value="">A real colony</option><option value="exp">An experiment (its own rules, for watching evolution)</option></select></label><div id="expOpts" hidden><label class="foot">Mutation <select id="expMut"></select></label> <label class="foot">Pressure <select id="expPres"></select></label> <label class="foot">Population <select id="expPop"></select></label></div><label class="foot">Lifespan <select id="newLife"></select></label><div class="mrow"><button id="newGo">Begin</button><button id="newNo">Cancel</button></div><p class="foot" id="newMsg"></p></div><p class="foot">Copy a save code to keep a backup, or to carry this colony into another copy of the game. Loading a code replaces the colony on the device you load it on.</p><textarea id="impTa" rows="3" spellcheck="false" aria-label="Save code" placeholder="Paste a save code here to load it"></textarea><div class="mrow"><button id="bExp">Copy save code</button><button id="bImp">Load save code</button></div><p class="foot" id="moveMsg" aria-live="polite"></p></details>
+<details id="move"><summary>Colonies, backup and moving</summary><div id="slots"></div><div id="keepRow" hidden><p class="foot" id="keepInfo"></p><div class="mrow"><button id="keepGo">Bring it back</button></div></div><div id="newCol" hidden><p class="foot" id="newHead"></p><label class="foot">Kind <select id="newKind"><option value="">A real colony</option><option value="exp">An experiment (its own rules, for watching evolution)</option></select></label><div id="expOpts" hidden><label class="foot">Mutation <select id="expMut"></select></label> <label class="foot">Pressure <select id="expPres"></select></label> <label class="foot">Population <select id="expPop"></select></label></div><label class="foot">Lifespan <select id="newLife"></select></label><div class="mrow"><button id="newGo">Begin</button><button id="newNo">Cancel</button></div><p class="foot" id="newMsg"></p></div><p class="foot">Copy a save code to keep a backup, or to carry this colony into another copy of the game. Loading a code replaces the colony on the device you load it on.</p><textarea id="impTa" rows="3" spellcheck="false" aria-label="Save code" placeholder="Paste a save code here to load it"></textarea><div class="mrow"><button id="bExp">Copy save code</button><button id="bImp">Load save code</button><button id="bFile">Load from a file</button></div><input type="file" id="impFile" accept=".txt,.dim,text/plain" hidden><p class="foot" id="moveMsg" aria-live="polite"></p></details>
 </main>
 <script>
 'use strict';
@@ -3637,6 +3637,14 @@ if(typeof document!=='undefined'){
     const code=await packSave();$('impTa').value=code;
     try{await navigator.clipboard.writeText(code);mm('Copied. Open the other copy, paste it in the box, and tap Load save code.')}
     catch(e){$('impTa').focus();$('impTa').select();mm('Select the code in the box and copy it, then paste it into the other copy.')}
+  };
+  // a save code can also be loaded from a file, so a big colony does not have to be pasted
+  $('bFile').onclick=()=>$('impFile').click();
+  $('impFile').onchange=async()=>{
+    const f=$('impFile').files&&$('impFile').files[0];if(!f)return;
+    try{$('impTa').value=await f.text();ui.impOk=null;mm('File read. Tap Load save code to see what is in it.')}
+    catch(e){mm('That file could not be read.')}
+    $('impFile').value='';
   };
   $('bImp').onclick=async()=>{
     const json=await unpackSave($('impTa').value),o=json&&loadStr(json);
