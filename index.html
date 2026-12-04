@@ -180,7 +180,7 @@ td.w{font-family:var(--mono);color:var(--glow);white-space:nowrap}
 <section id="p-build" class="panel" hidden><div class="bgrid" id="buildGrid"></div></section>
 <p class="foot" id="saveNote">Your colony keeps living between visits.</p>
 <details id="sndBox"><summary>Sound</summary><p class="foot" id="sndNote"></p><label class="foot">Volume <input id="sndVol" type="range" min="0" max="100" step="1" aria-label="Volume"></label> <span class="mono" id="sndPct"></span><div class="mrow"><button id="sndMute">Mute</button><button id="sndTest">Play a test chime</button></div></details>
-<details id="move"><summary>Colonies, backup and moving</summary><div id="slots"></div><div id="keepRow" hidden><p class="foot" id="keepInfo"></p><div class="mrow"><button id="keepGo">Bring it back</button></div></div><div id="newCol" hidden><p class="foot" id="newHead"></p><label class="foot">Kind <select id="newKind"><option value="">A real colony</option><option value="exp">An experiment (its own rules, for watching evolution)</option></select></label><div id="expOpts" hidden><label class="foot">Mutation <select id="expMut"></select></label> <label class="foot">Pressure <select id="expPres"></select></label> <label class="foot">Population <select id="expPop"></select></label></div><label class="foot">Lifespan <select id="newLife"></select></label><div class="mrow"><button id="newGo">Begin</button><button id="newNo">Cancel</button></div><p class="foot" id="newMsg"></p></div><p class="foot">Copy a save code to keep a backup, or to carry this colony into another copy of the game. Loading a code replaces the colony on the device you load it on.</p><textarea id="impTa" rows="3" spellcheck="false" aria-label="Save code" placeholder="Paste a save code here to load it"></textarea><div class="mrow"><button id="bExp">Copy save code</button><button id="bImp">Load save code</button><button id="bFile">Load from a file</button></div><input type="file" id="impFile" accept=".txt,.dim,text/plain" hidden><p class="foot" id="moveMsg" aria-live="polite"></p></details>
+<details id="move"><summary>Colonies, backup and moving</summary><div id="slots"></div><div id="defRow" hidden><p class="foot" id="defInfo"></p><div class="mrow"><button id="defSet" hidden>Make this colony my default</button><button id="defUse" hidden>Open my default colony</button></div></div><div id="keepRow" hidden><p class="foot" id="keepInfo"></p><div class="mrow"><button id="keepGo">Bring it back</button></div></div><div id="newCol" hidden><p class="foot" id="newHead"></p><label class="foot">Kind <select id="newKind"><option value="">A real colony</option><option value="exp">An experiment (its own rules, for watching evolution)</option></select></label><div id="expOpts" hidden><label class="foot">Mutation <select id="expMut"></select></label> <label class="foot">Pressure <select id="expPres"></select></label> <label class="foot">Population <select id="expPop"></select></label></div><label class="foot">Lifespan <select id="newLife"></select></label><div class="mrow"><button id="newGo">Begin</button><button id="newNo">Cancel</button></div><p class="foot" id="newMsg"></p></div><p class="foot">Copy a save code to keep a backup, or to carry this colony into another copy of the game. Loading a code replaces the colony on the device you load it on.</p><textarea id="impTa" rows="3" spellcheck="false" aria-label="Save code" placeholder="Paste a save code here to load it"></textarea><div class="mrow"><button id="bExp">Copy save code</button><button id="bImp">Load save code</button><button id="bFile">Load from a file</button></div><input type="file" id="impFile" accept=".txt,.dim,text/plain" hidden><p class="foot" id="moveMsg" aria-live="polite"></p></details>
 </main>
 <script>
 'use strict';
@@ -3801,15 +3801,15 @@ function setSpeed(sp){
 /* ---------- Colony slots and lifespan (the panel under "Back up or move your colony") ---------- */
 const LIFE_CHOICES=[[90,'90 days (the usual life)'],[30,'30 days'],[7,'7 days'],[2,'2 days'],[.5,'12 hours']];
 function slotInfo(i){
-  if(i===ui.slot&&S)return {pop:S.cr.length,day:S.day+1,life:S.lifeDays||90,live:true,exp:!!S.exp};
-  const r=readSlot(i);return r?{pop:r.o.cr.length,day:(r.o.day|0)+1,life:r.o.lifeDays||90,restored:r.restored,exp:!!r.o.exp}:null;
+  if(i===ui.slot&&S)return {pop:S.cr.length,day:S.day+1,life:S.lifeDays||90,live:true,exp:!!S.exp,cid:cidOf(S)};
+  const r=readSlot(i);return r?{cid:cidOf(r.o),pop:r.o.cr.length,day:(r.o.day|0)+1,life:r.o.lifeDays||90,restored:r.restored,exp:!!r.o.exp}:null;
 }
 function renderSlots(){
   const box=$('slots');if(!box)return;box.textContent='';
   for(let i=0;i<SLOTS.length;i++){
     const inf=slotInfo(i),row=document.createElement('div');row.className='slotrow'+(i===ui.slot?' cur':'');
     const t=document.createElement('span');
-    t.textContent=(inf&&inf.exp?'Experiment ':'Colony ')+(i+1)+' · '+(inf?inf.pop+' Dimlings, day '+inf.day+', life '+(inf.life>=1?inf.life+' days':'12 hours')+(i===ui.slot?' · playing':''):'empty');
+    t.textContent=(inf&&inf.exp?'Experiment ':'Colony ')+(i+1)+' · '+(inf?inf.pop+' Dimlings, day '+inf.day+', life '+(inf.life>=1?inf.life+' days':'12 hours')+(i===ui.slot?' · playing':'')+(i===0&&ui.pin&&inf.cid===ui.pin?' · default':''):'empty');
     row.appendChild(t);
     if(i!==ui.slot&&inf){const b=document.createElement('button');b.textContent='Play';b.onclick=()=>switchSlot(i);row.appendChild(b)}
     const n=document.createElement('button');n.textContent=inf?'New colony here…':'Start a colony…';n.onclick=()=>openNewColony(i,inf);row.appendChild(n);
@@ -3830,8 +3830,9 @@ function openNewColony(i,inf){
 }
 function beginNew(){
   const i=ui.newSlot,inf=slotInfo(i);
-  if(inf&&!ui.newSure){ui.newSure=1;$('newGo').textContent='Tap again: this deletes colony '+(i+1);return}
+  if(inf&&!ui.newSure){ui.newSure=1;$('newGo').textContent='Tap again: this deletes colony '+(i+1)+(i===0&&ui.pin&&inf.cid===ui.pin?' (your default)':'');return}
   if(S&&i!==ui.slot)saveAll(true);
+  if(i===0&&inf&&ui.pin&&inf.cid===ui.pin){ui.pin='';lsDel('dimlings.pin')}
   SLOTS[i]&&(lsDel(SLOTS[i]),lsDel(SLOTS[i]+'.prev'));
   lsSet('dimlings.new',JSON.stringify({slot:i,life:+$('newLife').value||90,exp:$('newKind').value==='exp'?{mut:+$('expMut').value||1,pres:$('expPres').value,pop:+$('expPop').value||3}:null}));
   lsSet('dimlings.slot',String(i));ui.noSave=true;location.reload();
@@ -3843,8 +3844,9 @@ if(typeof document!=='undefined'&&document.getElementById('spd')){
   $('newKind').onchange=()=>{$('expOpts').hidden=$('newKind').value!=='exp'};
   document.querySelectorAll('#spd button').forEach(b=>{b.onclick=()=>setSpeed(+b.dataset.s)});
   $('newGo').onclick=beginNew;$('newNo').onclick=()=>{ui.newSlot=null;$('newCol').hidden=true};
-  $('move').addEventListener('toggle',()=>{if($('move').open){renderSlots();checkKeep()}});
+  $('move').addEventListener('toggle',()=>{if($('move').open){renderSlots();checkKeep();checkDefault()}});
   $('keepGo').onclick=bringBack;
+  $('defSet').onclick=setDefault;$('defUse').onclick=useDefault;
 }
 
 /* The account's spare copy (colony_keep): a colony that was about to be written over. Bringing it back swaps it with the colony you are playing, so neither is lost. */
@@ -3880,6 +3882,55 @@ async function bringBack(){
     if(ui.dbErr)throw new Error(ui.dbErr);
     location.reload();
   }catch(e){ui.noSave=false;msg('That did not work ('+String(e&&e.message||e).slice(0,50)+'). Nothing was changed.');$('keepGo').disabled=false}
+}
+
+/* The default colony (see pinOf in the account code): the colony every device opens. */
+async function checkDefault(){
+  const row=$('defRow');if(!row)return;
+  const info=$('defInfo'),set=$('defSet'),use=$('defUse');ui.defSure=0;
+  set.hidden=use.hidden=true;set.disabled=use.disabled=false;
+  if(!dbRef){row.hidden=true;return}
+  row.hidden=false;
+  if(ui.slot!==0){info.textContent='Your default colony is the one in Colony 1, because that is the one your account keeps. Switch to Colony 1 to set or open it.';return}
+  if(ui.pin&&ui.pin===cidOf(S)){info.textContent='This is your default colony. Every device you open the game on opens this one.';return}
+  set.textContent='Make this colony my default';set.hidden=false;
+  if(!ui.pin){info.textContent='You have not picked a default colony yet. The default is the colony every device opens.';return}
+  info.textContent='Looking for your default colony…';
+  try{
+    const r=await askDb(9000),o=r.doc&&loadStr(r.doc.json);
+    if(o&&cidOf(o)===ui.pin){
+      info.textContent='Your default colony, founded by '+(o.founders||[]).join(', ')+', had '+o.cr.length+' Dimlings when it was last saved. It catches up on the time since when you open it. The colony you are playing is kept in a spare slot.';
+      use.textContent='Open my default colony';use.hidden=false;return;
+    }
+  }catch(e){}
+  info.textContent='Your default colony is not in your account right now. You can make the colony you are playing the default instead.';
+}
+async function setDefault(){
+  if(!S||ui.slot!==0)return;
+  const info=$('defInfo');ui.pin=cidOf(S);lsSet('dimlings.pin',ui.pin);info.textContent='Making this your default…';
+  $('defSet').disabled=true;ui.dbErr='';saveAll(true);
+  for(let i=0;i<60&&dbBusy;i++)await sleep(200);
+  await checkDefault();
+  if(ui.pin===cidOf(S)&&(ui.dbErr||ui.cloudHold))$('defInfo').textContent='This is your default on this device. It will go to your account as soon as the account can be saved.';
+  renderSlots();
+}
+async function useDefault(){
+  if(!dbRef||ui.slot!==0)return;
+  const info=$('defInfo'),btn=$('defUse');
+  if(!ui.defSure){ui.defSure=1;btn.textContent='Tap again to swap';return}
+  btn.disabled=true;info.textContent='Opening your default colony…';
+  try{
+    const r=await askDb(12000);
+    if(!r.doc)throw new Error(r.err?'the account could not be reached':'nothing is saved in the account');
+    const o=loadStr(r.doc.json);if(!o)throw new Error('that copy could not be read');
+    const rc=cidOf(o);
+    if(rc===cidOf(S)){info.textContent='This device is already playing it.';btn.hidden=true;return}
+    const k=await displace(ser(),S);   // what you have now is kept first, and must be kept before anything else happens
+    ui.noSave=true;ui.cloudHold=false;ui.pin=rc;
+    lsSet('dimlings.pin',rc);lsSet('dimlings.defnote',String(k));
+    lsSet(SLOTS[0],wrapSave(r.doc.json));lsDel(SLOTS[0]+'.prev');
+    location.reload();
+  }catch(e){ui.noSave=false;info.textContent='That did not work ('+String(e&&e.message||e).slice(0,50)+'). Nothing was changed.';btn.disabled=false;btn.textContent='Open my default colony';ui.defSure=0}
 }
 
 /* ---------- Genes: every Dimling carries twelve inherited traits that shape its body and its life ----------
@@ -5558,6 +5609,19 @@ const askDb=ms=>Promise.race([initDb(),new Promise(r=>setTimeout(()=>r({err:1,sl
 const cidOf=o=>fnv((o&&o.founders||[]).join('|'));
 const isYoung=o=>o.cr.length<=8&&(o.peak||o.cr.length)<=8&&(o.time||0)<3600;
 const isBig=o=>o.cr.length>=12;
+/* The default colony: the one colony every device opens. It is told apart by its founders (cidOf), written on the account copy as "pin" and remembered on this device.
+   When this device holds a different colony from the pinned one, the pinned one is opened and the other is kept, never thrown away. */
+const pinOf=rd=>(rd&&rd.pin)||lsGet('dimlings.pin')||'';
+function pinSide(local,remote,rd){
+  const p=pinOf(rd);if(!p||!remote)return '';
+  const lc=local?cidOf(local):'',rc=cidOf(remote);
+  return rc===p&&lc!==p?'remote':lc===p&&rc!==p?'local':'';
+}
+// a colony the default replaces takes the first empty colony slot on this device, or else the account's spare copy. Returns the slot number (0 = the account's spare).
+async function displace(json,o){
+  for(let i=1;i<SLOTS.length;i++){if(!lsGet(SLOTS[i])&&!lsGet(SLOTS[i]+'.prev')&&lsSet(SLOTS[i],wrapSave(json)))return i+1}
+  await keepColony(json,o.t,o);return 0;
+}
 /* The cloud copy is gzipped (a big colony is half a megabyte of text), written soon after anything you do, and never left waiting on a call that hangs. */
 async function packDb(str){
   try{
@@ -5591,6 +5655,7 @@ async function dbPush(str0,t0){
   dbBusy=true;lastDb=Date.now();
   try{
     const str=str0||ser(),sum=fnv(str),doc={t:t0||S.t,sum};
+    if(ui.pin&&ui.pin===cidOf(str0?JSON.parse(str0):S))doc.pin=ui.pin;
     // the first write of a visit: if the account holds a different, bigger colony than the one being written, set it aside first
     if(ui.remote&&!ui.remoteSafe){
       const rm=ui.remote,mine=str0?JSON.parse(str0):S;
@@ -5622,7 +5687,12 @@ async function cloudRetry(n){
   if(r.doc){
     const o=loadStr(r.doc.json);
     if(o){ui.remote={cid:cidOf(o),pop:o.cr.length,t:o.t,day:o.day,doc:r.doc};
-      if(isBig(o)&&isYoung(S)&&cidOf(o)!==cidOf(S)){ui.noSave=true;lsSet(SLOTS[0],wrapSave(r.doc.json));lsDel(SLOTS[0]+'.prev');lsSet('dimlings.adopted','1');location.reload();return}}
+      ui.pin=pinOf(r.doc);if(ui.pin)lsSet('dimlings.pin',ui.pin);
+      const side=pinSide(S,o,r.doc);
+      if(side==='remote'){
+        let k;try{k=await displace(ser(),S)}catch(e){ui.cloudHold=true;return cloudRetry(n+1)}
+        ui.noSave=true;lsSet(SLOTS[0],wrapSave(r.doc.json));lsDel(SLOTS[0]+'.prev');lsSet('dimlings.defnote',String(k));location.reload();return}
+      if(side!=='local'&&isBig(o)&&isYoung(S)&&cidOf(o)!==cidOf(S)){ui.noSave=true;lsSet(SLOTS[0],wrapSave(r.doc.json));lsDel(SLOTS[0]+'.prev');lsSet('dimlings.adopted','1');location.reload();return}}
   }
   saveAll(true);
 }
@@ -5698,6 +5768,8 @@ setInterval(()=>{if(S&&!document.hidden)saveAll(false)},10000);
   if(ft){clearTimeout(ft);const f=$('finding');if(f)f.hidden=true}
   ui.cloudHold=!!(cr.err&&ui.slot===0); // could not read the account: do not write a new colony over whatever it holds
   const remote=cr.doc||null;
+  if(fresh&&ui.slot===0){ui.pin='';lsDel('dimlings.pin')}else{ui.pin=pinOf(remote);if(ui.pin)lsSet('dimlings.pin',ui.pin)}
+  ui.defOpened=-1;
   if(remote&&remote.json&&(!remote.sum||remote.sum===fnv(remote.json))){
     const r=loadStr(remote.json);
     if(r){
@@ -5706,11 +5778,18 @@ setInterval(()=>{if(S&&!document.hidden)saveAll(false)},10000);
         // a little new colony here and a big one in the account that is not it: the big one is the one that was lost
         const lost=best&&isYoung(best)&&isBig(r)&&cidOf(best)!==cidOf(r);
         const wiped=best&&isYoung(r)&&isBig(best)&&cidOf(best)!==cidOf(r); // the reverse: a little new colony in the account must not replace a big one here
-        if(!best||(r.t>best.t&&!wiped)||lost){best=r;if(lost)ui.adopted=1}
+        const side=pinSide(best,r,remote);
+        if(side==='remote'){
+          // the default colony is the account's, and this device holds another one: open the default, keep the other
+          let k=-1;if(best&&rs){try{k=await displace(rs.json,best)}catch(e){k=-1}}
+          if(!best||!rs||k>=0){best=r;if(rs)ui.defOpened=k}else ui.defFail=1;
+        }else if(side==='local'){ /* this device's colony is the default: the account's other colony does not replace it */ }
+        else if(!best||(r.t>best.t&&!wiped)||lost){best=r;if(lost)ui.adopted=1}
       }
     }
   }
   if(lsGet('dimlings.adopted')){lsDel('dimlings.adopted');ui.adopted=1}
+  {const dn=lsGet('dimlings.defnote');if(dn!==null){lsDel('dimlings.defnote');ui.defOpened=+dn||0}}
   newState();S.sv=SVN();if(fresh){S.lifeDays=fresh.life||90;S.log=S.log||[];if(fresh.exp)setupExperiment(fresh.exp)}
   if(best){
     const from=best.sv||1;
@@ -5737,6 +5816,8 @@ setInterval(()=>{if(S&&!document.hidden)saveAll(false)},10000);
     setLifeDays(S.lifeDays||90);runMigrations(from);
     if(ui.restoredNote)addLog('Your latest save could not be read, so the previous copy was restored. A little time may have been lost.');
     catchUp((Date.now()-best.t)/1000);onReturn((Date.now()-best.t)/1000);ui.hooks.nav();
+    if(ui.defOpened>=0)addLog('Your default colony was opened. The colony this device was holding is '+(ui.defOpened?'kept in Colony '+ui.defOpened+'.':'kept in your account (Colonies, backup and moving, Bring it back).'));
+    else if(ui.defFail)addLog('Your default colony is waiting in your account, but the colony on this device could not be set aside safely, so nothing was swapped.');
     if(ui.adopted)addLog('Your earlier colony was still in your account, so it has been brought back. The new one that had just been started was only a few minutes old.');
   }else{setLifeDays(S.lifeDays||90);centerOnColony(true)}
   if(ui.cloudHold){$('saveNote').textContent='Your account copy could not be reached just now, so this colony is only saved on this device. It will go to your account once the copy has been found.';cloudRetry(0)}
