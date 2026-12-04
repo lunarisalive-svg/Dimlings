@@ -840,7 +840,7 @@ function jobArrive(c){
   const s=c.state;
   if(s==='toPond'){
     remember(c,'water',c.x,c.y,.3);if(shoreE(c.x,c.y)<2.2){c.water=clamp(c.water+.7,0,1);c.joy=clamp(c.joy+.04,0,1);if(R()<.12)sayAny(c,['swim','light'])}
-    else if(S.pond>.03){c.water=clamp(c.water+.6,0,1);S.pond=Math.max(0,S.pond-.005);c.joy=clamp(c.joy+.03,0,1)}
+    else if(S.pond>.03){c.water=clamp(c.water+.6,0,1);pondDraw(.005);c.joy=clamp(c.joy+.03,0,1)}
     else if(R()<.4)sayAny(c,['you']);
     c.state='idle';c.t=rnd(1,3);
   }else if(s==='toGranary'){
@@ -1040,6 +1040,9 @@ function waterPt(c){
   const q=lakeShore(c.x,c.y);pts.push({x:q.x+rnd(-3,3),y:q.y+rnd(0,2)}); // the lake never dries, but it is a long walk
   return nearest(pts,c);
 }
+/* The pond is the colony's shared water. Every drink or wash takes a little, but the draw per Dimling shrinks as the colony grows
+   (past 36 it falls with the square root), so rain can always win: it used to be drunk dry as fast as it fell once the colony got big. */
+function pondDraw(k){const n=S.cr.length;S.pond=Math.max(0,S.pond-k*(n>36?Math.sqrt(36/n):1))}
 function setWeather(w,dur){
   S.weather=w;S.wT=dur||rnd(70,160);
   if(w==='rain')addLog('Rain began to fall. The pond is filling.');
@@ -1062,6 +1065,8 @@ function weatherTick(dt){
   S.pond=clamp(S.pond+d*dt,0,1);
   if(S.pond<.05&&!S.dry){S.dry=true;addLog('The pond is nearly dry. They are praying for rain.',true)}
   if(S.pond>.3)S.dry=false;
+  if(S.pond<.4)ui.pondLow=true;
+  else if(S.pond>.95&&ui.pondLow&&S.weather==='rain'){ui.pondLow=false;addLog('The rain has filled the pond to the edge. Some of them stood in it.',true)}
   if(S.sign){S.sign.t-=dt;if(S.sign.t<=0)S.sign=null}
 }
 function mkConst(){
@@ -1437,7 +1442,7 @@ function careArrive(c){
   if(s==='toHabit'){c.fw=2;c.state='hold';c.t=rnd(10,20);return}
   if(s==='toLook'){const k=ui.sky;c.fw=k?3:0;c.state='hold';c.t=k?Math.max(2,k.dur-(k.e||0)+1):.5;return}
   if(s==='toWash'){
-    remember(c,'wash',c.x,c.y,.5);c.clean=1;c.joy=clamp(c.joy+.1,0,1);S.pond=Math.max(0,S.pond-.004);emote(c,'sparkle',2.6);coin('clean');
+    remember(c,'wash',c.x,c.y,.5);c.clean=1;c.joy=clamp(c.joy+.1,0,1);pondDraw(.004);emote(c,'sparkle',2.6);coin('clean');
     const o=S.cr.find(x=>x!==c&&dist(x,c)<10&&x.state==='toWash');if(o){c.soc=clamp(c.soc+.2,0,1)}
     c.state='idle';c.t=rnd(2,4);
   }else if(s==='toPlay'){
