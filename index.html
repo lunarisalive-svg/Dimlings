@@ -24,7 +24,7 @@ h1{font:700 28px/1 var(--display);letter-spacing:.02em;margin:0;color:var(--glow
 #wmsg{position:absolute;left:0;right:0;bottom:24%;text-align:center;font:500 13px var(--mono);letter-spacing:.08em;color:var(--eerie);text-shadow:0 0 6px #000,0 0 2px #000;pointer-events:none;padding:0 12px}#wmsg[hidden]{display:none}
 details.gn{flex-basis:100%;margin:6px 0}details.gn summary{cursor:pointer;color:var(--mute);font:500 11px var(--mono);padding:6px 0}details.gn .bars{margin:4px 0 8px}
 details.more{flex-basis:100%}
-#expBar{margin:6px 0;padding:6px 10px;border:1px dashed var(--eerie);border-radius:8px;color:#d8ccff;font:500 12px var(--mono)}#bProt.on{background:var(--panel2);border-color:var(--moss)}table.cmp{border-collapse:collapse;font:12px var(--mono);width:100%}table.cmp th,table.cmp td{padding:4px 6px;text-align:right;border-top:1px solid var(--line)}table.cmp th:first-child,table.cmp td:first-child{text-align:left}
+#recov{padding:8px 10px;border:1px solid var(--moss);border-radius:8px;background:var(--panel)}#recov p{margin:0 0 6px;font-size:14px}#recov .mrow{margin:0}#rcList .slotrow{align-items:flex-start}#rcList .slotrow span{flex:1 1 180px;min-width:0}#rcList .best{color:var(--moss)}#expBar{margin:6px 0;padding:6px 10px;border:1px dashed var(--eerie);border-radius:8px;color:#d8ccff;font:500 12px var(--mono)}#bProt.on{background:var(--panel2);border-color:var(--moss)}table.cmp{border-collapse:collapse;font:12px var(--mono);width:100%}table.cmp th,table.cmp td{padding:4px 6px;text-align:right;border-top:1px solid var(--line)}table.cmp th:first-child,table.cmp td:first-child{text-align:left}
 .chips{display:flex;flex-wrap:wrap;gap:6px;margin:0 0 10px}.chips button{font:500 12px var(--body);padding:5px 10px;border:1px solid var(--line);border-radius:14px;background:var(--panel);color:var(--mute)}.chips button.on{background:var(--panel2);color:var(--ink);border-color:var(--mute)}.chips small{opacity:.7}
 .chart{background:var(--panel);border:1px solid var(--line);border-radius:8px;padding:6px;margin:4px 0}.trend{display:grid;grid-template-columns:86px 1fr 44px 56px;gap:8px;align-items:center;font-size:13px;padding:3px 0}.trend b{font:500 12px var(--mono)}.gbar{display:grid;grid-template-columns:56px 1fr 34px;gap:8px;align-items:center;font-size:13px;margin:3px 0}.gbar i{display:block;height:8px;background:var(--moss);border-radius:2px}.gbar b{font:500 12px var(--mono);text-align:right}details.more summary{cursor:pointer;color:var(--mute);font:500 11px var(--mono);padding:6px 0}details.more button{margin:2px 4px 2px 0}
 #quick{position:absolute;left:6px;right:6px;top:6px;display:flex;gap:4px;align-items:center;background:rgba(14,19,22,.9);border:1px solid var(--line);padding:3px 4px 3px 8px;z-index:2}#quick .qn{flex:1;min-width:0;display:flex;flex-direction:column;line-height:1.15}#quick b{font:700 14px var(--display);color:var(--moss);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}#quick i{font:500 10px var(--mono);color:var(--mute);font-style:normal;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}#quick button{min-height:32px;padding:2px 7px;font-size:12px}#quick .mi{display:none}@media (max-width:370px){#quick{gap:3px;padding-left:6px}#quick button{padding:2px 5px;font-size:11px;min-height:30px}#quick .mw{display:none}#quick .mi{display:inline}}
@@ -133,6 +133,7 @@ td.w{font-family:var(--mono);color:var(--glow);white-space:nowrap}
 </section>
 <p class="mono split" id="split"></p>
 <div id="expBar" hidden></div>
+<div id="recov" hidden><p id="recovT"></p><div class="mrow"><button id="recovGo">Restore it</button><button id="recovNo">Not now</button></div></div>
 <section id="bar">
 <button id="bFood"><span id="bFoodT">Tap world to feed</span> (<span id="foodN">0</span>)</button>
 <button id="bSing">Sing</button>
@@ -180,7 +181,7 @@ td.w{font-family:var(--mono);color:var(--glow);white-space:nowrap}
 <section id="p-build" class="panel" hidden><div class="bgrid" id="buildGrid"></div></section>
 <p class="foot" id="saveNote">Your colony keeps living between visits.</p>
 <details id="sndBox"><summary>Sound</summary><p class="foot" id="sndNote"></p><label class="foot">Volume <input id="sndVol" type="range" min="0" max="100" step="1" aria-label="Volume"></label> <span class="mono" id="sndPct"></span><div class="mrow"><button id="sndMute">Mute</button><button id="sndTest">Play a test chime</button></div></details>
-<details id="move"><summary>Colonies, backup and moving</summary><p class="foot" id="saveStat"></p><div class="mrow"><button id="bSaveNow">Save now</button></div><div id="slots"></div><div id="defRow" hidden><p class="foot" id="defInfo"></p><div class="mrow"><button id="defSet" hidden>Make this colony my default</button><button id="defUse" hidden>Open my default colony</button></div></div><div id="keepRow" hidden><p class="foot" id="keepInfo"></p><div class="mrow"><button id="keepGo">Bring it back</button></div></div><div id="newCol" hidden><p class="foot" id="newHead"></p><label class="foot">Kind <select id="newKind"><option value="">A real colony</option><option value="exp">An experiment (its own rules, for watching evolution)</option></select></label><div id="expOpts" hidden><label class="foot">Mutation <select id="expMut"></select></label> <label class="foot">Pressure <select id="expPres"></select></label> <label class="foot">Population <select id="expPop"></select></label></div><label class="foot">Lifespan <select id="newLife"></select></label><div class="mrow"><button id="newGo">Begin</button><button id="newNo">Cancel</button></div><p class="foot" id="newMsg"></p></div><p class="foot">Copy a save code to keep a backup, or to carry this colony into another copy of the game. Loading a code replaces the colony on the device you load it on.</p><textarea id="impTa" rows="3" spellcheck="false" aria-label="Save code" placeholder="Paste a save code here to load it"></textarea><div class="mrow"><button id="bSaveFile" hidden>Save to a file</button><button id="bExp">Copy save code</button><button id="bImp">Load save code</button><button id="bFile">Load from a file</button></div><input type="file" id="impFile" accept=".txt,.dim,text/plain" hidden><p class="foot" id="moveMsg" aria-live="polite"></p></details>
+<details id="move"><summary>Colonies, backup and moving</summary><p class="foot" id="saveStat"></p><div class="mrow"><button id="bSaveNow">Save now</button></div><div id="slots"></div><div class="mrow"><button id="rcFind">Find my best colony</button></div><p class="foot" id="rcMsg" aria-live="polite"></p><div id="rcList"></div><div id="defRow" hidden><p class="foot" id="defInfo"></p><div class="mrow"><button id="defSet" hidden>Make this colony my default</button><button id="defUse" hidden>Open my default colony</button></div></div><div id="keepRow" hidden><p class="foot" id="keepInfo"></p><div class="mrow"><button id="keepGo">Bring it back</button></div></div><div id="newCol" hidden><p class="foot" id="newHead"></p><label class="foot">Kind <select id="newKind"><option value="">A real colony</option><option value="exp">An experiment (its own rules, for watching evolution)</option></select></label><div id="expOpts" hidden><label class="foot">Mutation <select id="expMut"></select></label> <label class="foot">Pressure <select id="expPres"></select></label> <label class="foot">Population <select id="expPop"></select></label></div><label class="foot">Lifespan <select id="newLife"></select></label><div class="mrow"><button id="newGo">Begin</button><button id="newNo">Cancel</button></div><p class="foot" id="newMsg"></p></div><p class="foot">Copy a save code to keep a backup, or to carry this colony into another copy of the game. Loading a code replaces the colony on the device you load it on.</p><textarea id="impTa" rows="3" spellcheck="false" aria-label="Save code" placeholder="Paste a save code here to load it"></textarea><div class="mrow"><button id="bSaveFile" hidden>Save to a file</button><button id="bExp">Copy save code</button><button id="bImp">Load save code</button><button id="bFile">Load from a file</button></div><input type="file" id="impFile" accept=".txt,.dim,text/plain" hidden><p class="foot" id="moveMsg" aria-live="polite"></p></details>
 </main>
 <script>
 'use strict';
@@ -5693,6 +5694,168 @@ function healthHtml(){
   return h;
 }
 {const _c=censusHtml;censusHtml=function(){return healthHtml()+_c()}}
+
+/* ---------- Finding the colony with the most days ----------
+   A colony can end up hidden: written over by a new one, set aside in another slot, or sitting in an earlier copy or in the account's spare documents.
+   This looks in every place the game keeps colonies, ranks what it finds by days lived and then by Dimlings, and puts the best one back in one tap.
+   The colony being played now is always set aside first (a slot, or the account), never thrown away. */
+const RC={list:[],busy:false,auto:0,no:{}};
+const rcDay=o=>(o.day|0)+1;
+function rcMake(src,label,json,key){
+  const o=loadStr(json);if(!o)return null;
+  return {src,label,key:key||'',json,len:json.length,pop:o.cr.length,day:rcDay(o),culture:Math.floor(o.culture||0),t:o.t||0,cid:cidOf(o),o:null};
+}
+function rcName(k){
+  const m=/^dimlings\.(v1|s2|s3)(\.prev)?$/.exec(k);
+  if(!m)return 'Saved copy on this device ('+k+')';
+  return (m[2]?'Earlier copy of Colony ':'Colony ')+(m[1]==='v1'?1:+m[1][1]);
+}
+function rcLocal(){
+  const out=[],keys=[];
+  try{for(let i=0;i<localStorage.length;i++)keys.push(localStorage.key(i))}catch(e){}
+  keys.forEach(k=>{
+    if(!/^dimlings/i.test(k||''))return;
+    if(S&&k===SLOTS[ui.slot])return; // that is the colony being played, which is looked at on its own
+    const raw=lsGet(k);if(!raw||raw.length<1500)return; // a colony is never this small
+    const u=unwrapSave(raw);if(!u||!u.json)return;
+    const c=rcMake('device',rcName(k),u.json,k);if(c)out.push(c);
+  });
+  return out;
+}
+const rcIsAcct=id=>/^colony/.test(id)&&!/_[ab]\d+$/.test(id);
+async function rcAccount(){
+  const out=[];if(!dbRef)return out;
+  let ids=['colony','colony_keep'];
+  try{
+    const sn=await withTimeout(dbRef.collection(dbBase.slice(0,-1)).get(),25000);
+    sn.docs.forEach(d=>{if(rcIsAcct(d.id)&&ids.indexOf(d.id)<0)ids.push(d.id)});
+  }catch(e){}
+  for(const id of ids){
+    try{
+      const d=await getColony(id);if(!d||!d.json)continue;
+      const c=rcMake('account',id==='colony'?'Saved in your account':id==='colony_keep'?'Your account\'s spare copy':'Backup in your account ('+id+')',d.json,id);
+      if(c)out.push(c);
+    }catch(e){}
+    await sleep(0);
+  }
+  return out;
+}
+function rcRank(list){
+  const seen={};
+  return list.filter(c=>{const k=c.cid+'|'+c.day+'|'+c.pop+'|'+c.len;if(seen[k])return false;seen[k]=1;return true})
+    .sort((a,b)=>b.day-a.day||b.pop-a.pop||b.t-a.t);
+}
+function rcLive(){return S?{src:'live',label:'The colony you are playing',day:S.day+1,pop:S.cr.length,culture:Math.floor(S.culture||0),t:Date.now(),cid:cidOf(S)}:null}
+// is this worth offering over what is being played? Clearly more days, and not just a slightly older copy of the same colony the other way round.
+function rcBetter(c,live){return c.day>live.day+Math.max(5,live.day*.15)}
+const rcWhen=t=>t?new Date(t).toLocaleDateString(undefined,{month:'short',day:'numeric'}):'';
+const rcLine=c=>c.pop+' Dimlings, day '+c.day.toLocaleString()+', culture '+c.culture.toLocaleString()+(c.t?', last played '+rcWhen(c.t):'');
+
+async function rcRestore(c,say){
+  if(!S||!c||RC.busy)return false;
+  RC.busy=true;
+  try{
+    const o=loadStr(c.json);if(!o)throw new Error('that copy could not be read');
+    say('Setting your current colony aside…');
+    let k=-1;
+    try{k=await displace(ser(),S)}catch(e){k=-1}
+    if(k<0&&!isYoung(S))throw new Error('the colony you are playing could not be set aside safely');
+    ui.noSave=true;
+    let ok=lsSet(SLOTS[0],wrapSave(c.json));
+    if(!ok){lsDel(SLOTS[0]+'.prev');ok=lsSet(SLOTS[0],wrapSave(c.json))}
+    if(!ok){
+      const m=SLOTS.indexOf(c.key); // no room for a second copy: play it from the slot it is already in
+      if(m>0){lsSet('dimlings.slot',String(m));location.reload();return true}
+      throw new Error('this device has no room for it. Use "Load save code" or "Load from a file" instead');
+    }
+    lsSet('dimlings.slot','0');
+    ui.cloudHold=false;ui.remoteSafe=true;ui.pin=c.cid;lsSet('dimlings.pin',c.cid);
+    if(dbRef){
+      say('Saving it to your account…');
+      try{
+        const rm=ui.remote;
+        // whatever the account holds now is kept under its own name if it is a different colony or one with more days
+        if(rm&&rm.doc&&rm.doc.json&&rm.pop>=10&&(rm.cid!==c.cid||rcDay(rm)>c.day))
+          await putColony('colony_was_'+rm.cid+'_'+rcDay(rm),{pop:rm.pop,day:rcDay(rm),t:rm.t,kept:Date.now(),sum:fnv(rm.doc.json)},rm.doc.json);
+        for(let i=0;i<60&&dbBusy;i++)await sleep(200);
+        ui.dbErr='';await dbPush(c.json,o.t);
+      }catch(e){}
+    }
+    if(k>=0)lsSet('dimlings.defnote',String(k));
+    location.reload();return true;
+  }catch(e){
+    ui.noSave=false;RC.busy=false;say('That did not work ('+String(e&&e.message||e).slice(0,80)+'). Nothing was changed.');return false;
+  }
+}
+
+// the button in Colonies, backup and moving
+function rcDraw(list){
+  const box=$('rcList');box.textContent='';
+  const live=rcLive(),best=list[0];
+  list.forEach((c,i)=>{
+    const row=document.createElement('div');row.className='slotrow';
+    const t=document.createElement('span');if(i===0&&(!live||c.day>live.day))t.className='best';
+    t.textContent=(i===0&&(!live||c.day>live.day)?'Most days · ':'')+c.label+' · '+rcLine(c);
+    row.appendChild(t);
+    const b=document.createElement('button');b.textContent='Restore';
+    let sure=0;
+    b.onclick=async()=>{
+      if(!isYoung(S)&&!sure){sure=1;b.textContent='Tap again to swap';return}
+      b.disabled=true;await rcRestore(c,x=>{$('rcMsg').textContent=x});b.disabled=false;sure=0;b.textContent='Restore';
+    };
+    row.appendChild(b);box.appendChild(row);
+  });
+  const lr=document.createElement('div');lr.className='slotrow cur';lr.textContent=live.label+' · '+rcLine(live);box.insertBefore(lr,box.firstChild);
+}
+async function rcFind(){
+  if(!S||RC.busy)return;
+  const btn=$('rcFind'),msg=$('rcMsg');btn.disabled=true;msg.textContent='Looking on this device and in your account…';$('rcList').textContent='';
+  try{
+    saveAll(true);
+    const loc=rcLocal();await sleep(0);
+    const acc=await rcAccount();
+    const live=rcLive(),list=rcRank(loc.concat(acc)).filter(c=>!(c.cid===live.cid&&c.day<=live.day&&c.pop<=live.pop));
+    RC.list=list;
+    if(!list.length){msg.textContent='Nothing else was found. The colony you are playing is the only one.';}
+    else{
+      const top=list[0];
+      msg.textContent=top.day>live.day?'Found '+list.length+' other colon'+(list.length>1?'ies':'y')+'. The one with the most days is first. Restoring one puts it in Colony 1 and keeps the colony you are playing in a spare slot or in your account.':'Found '+list.length+' other colon'+(list.length>1?'ies':'y')+', but the colony you are playing already has the most days.';
+      rcDraw(list);
+    }
+    if(!list.length)rcDraw([]);
+  }catch(e){msg.textContent='The search did not finish ('+String(e&&e.message||e).slice(0,50)+').'}
+  btn.disabled=false;
+}
+
+// once, a few seconds after the game opens: if a colony with clearly more days is sitting on this device or in the account, say so
+async function rcAuto(){
+  if(!S||RC.auto||ui.slot!==0||ui.noSave)return;RC.auto=1;
+  try{
+    await sleep(6000);
+    if(!S||ui.noSave)return;
+    const live=rcLive();let list=rcLocal();await sleep(0);
+    if(ui.remote&&ui.remote.doc&&ui.remote.doc.json){const c=rcMake('account','Saved in your account',ui.remote.doc.json,'colony');if(c)list.push(c)}
+    if(dbRef){try{const d=await getColony('colony_keep');if(d&&d.json){const c=rcMake('account','Your account\'s spare copy',d.json,'colony_keep');if(c)list.push(c)}}catch(e){}}
+    list=rcRank(list).filter(c=>rcBetter(c,live)&&!RC.no[c.cid+'|'+c.day]);
+    if(!list.length)return;
+    const c=list[0];RC.offer=c;
+    $('recovT').textContent='A colony with more days was found ('+rcLine(c)+', '+c.label.toLowerCase()+'). The one you are playing has '+live.pop+' Dimlings and is on day '+live.day.toLocaleString()+'. Restoring it keeps the colony you are playing in a spare slot or your account.';
+    $('recovGo').textContent='Restore it';$('recov').hidden=false;
+  }catch(e){}
+}
+if(typeof document!=='undefined'&&document.getElementById('recov')){
+  $('rcFind').onclick=rcFind;
+  let sure=0;
+  $('recovGo').onclick=async()=>{
+    const c=RC.offer;if(!c)return;
+    if(!isYoung(S)&&!sure){sure=1;$('recovGo').textContent='Tap again to swap';return}
+    $('recovGo').disabled=true;sure=0;
+    const ok=await rcRestore(c,x=>{$('recovT').textContent=x});
+    if(!ok){$('recovGo').disabled=false;$('recovGo').textContent='Restore it'}
+  };
+  $('recovNo').onclick=()=>{if(RC.offer)RC.no[RC.offer.cid+'|'+RC.offer.day]=1;$('recov').hidden=true};
+  setTimeout(()=>{if(S)rcAuto();else{const iv=setInterval(()=>{if(S){clearInterval(iv);rcAuto()}},1000);setTimeout(()=>clearInterval(iv),120000)}},0);
+}
 
 let dbDoc=null,dbRef=null,dbBase='',lastDb=0,dbBusy=false,hiddenAt=0,buildSig='';
 /* Asking the account for the colony gives a verdict, never just "nothing": off (not signed in / not available), none (asked and it is empty),
