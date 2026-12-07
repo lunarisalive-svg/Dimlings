@@ -180,7 +180,7 @@ td.w{font-family:var(--mono);color:var(--glow);white-space:nowrap}
 <section id="p-build" class="panel" hidden><div class="bgrid" id="buildGrid"></div></section>
 <p class="foot" id="saveNote">Your colony keeps living between visits.</p>
 <details id="sndBox"><summary>Sound</summary><p class="foot" id="sndNote"></p><label class="foot">Volume <input id="sndVol" type="range" min="0" max="100" step="1" aria-label="Volume"></label> <span class="mono" id="sndPct"></span><div class="mrow"><button id="sndMute">Mute</button><button id="sndTest">Play a test chime</button></div></details>
-<details id="move"><summary>Colonies, backup and moving</summary><div id="slots"></div><div id="defRow" hidden><p class="foot" id="defInfo"></p><div class="mrow"><button id="defSet" hidden>Make this colony my default</button><button id="defUse" hidden>Open my default colony</button></div></div><div id="keepRow" hidden><p class="foot" id="keepInfo"></p><div class="mrow"><button id="keepGo">Bring it back</button></div></div><div id="newCol" hidden><p class="foot" id="newHead"></p><label class="foot">Kind <select id="newKind"><option value="">A real colony</option><option value="exp">An experiment (its own rules, for watching evolution)</option></select></label><div id="expOpts" hidden><label class="foot">Mutation <select id="expMut"></select></label> <label class="foot">Pressure <select id="expPres"></select></label> <label class="foot">Population <select id="expPop"></select></label></div><label class="foot">Lifespan <select id="newLife"></select></label><div class="mrow"><button id="newGo">Begin</button><button id="newNo">Cancel</button></div><p class="foot" id="newMsg"></p></div><p class="foot">Copy a save code to keep a backup, or to carry this colony into another copy of the game. Loading a code replaces the colony on the device you load it on.</p><textarea id="impTa" rows="3" spellcheck="false" aria-label="Save code" placeholder="Paste a save code here to load it"></textarea><div class="mrow"><button id="bExp">Copy save code</button><button id="bImp">Load save code</button><button id="bFile">Load from a file</button></div><input type="file" id="impFile" accept=".txt,.dim,text/plain" hidden><p class="foot" id="moveMsg" aria-live="polite"></p></details>
+<details id="move"><summary>Colonies, backup and moving</summary><p class="foot" id="saveStat"></p><div class="mrow"><button id="bSaveNow">Save now</button></div><div id="slots"></div><div id="defRow" hidden><p class="foot" id="defInfo"></p><div class="mrow"><button id="defSet" hidden>Make this colony my default</button><button id="defUse" hidden>Open my default colony</button></div></div><div id="keepRow" hidden><p class="foot" id="keepInfo"></p><div class="mrow"><button id="keepGo">Bring it back</button></div></div><div id="newCol" hidden><p class="foot" id="newHead"></p><label class="foot">Kind <select id="newKind"><option value="">A real colony</option><option value="exp">An experiment (its own rules, for watching evolution)</option></select></label><div id="expOpts" hidden><label class="foot">Mutation <select id="expMut"></select></label> <label class="foot">Pressure <select id="expPres"></select></label> <label class="foot">Population <select id="expPop"></select></label></div><label class="foot">Lifespan <select id="newLife"></select></label><div class="mrow"><button id="newGo">Begin</button><button id="newNo">Cancel</button></div><p class="foot" id="newMsg"></p></div><p class="foot">Copy a save code to keep a backup, or to carry this colony into another copy of the game. Loading a code replaces the colony on the device you load it on.</p><textarea id="impTa" rows="3" spellcheck="false" aria-label="Save code" placeholder="Paste a save code here to load it"></textarea><div class="mrow"><button id="bSaveFile" hidden>Save to a file</button><button id="bExp">Copy save code</button><button id="bImp">Load save code</button><button id="bFile">Load from a file</button></div><input type="file" id="impFile" accept=".txt,.dim,text/plain" hidden><p class="foot" id="moveMsg" aria-live="polite"></p></details>
 </main>
 <script>
 'use strict';
@@ -319,18 +319,20 @@ function go(c,x,y){c.tx=clamp(x,6,W-6);c.ty=clamp(y,GY+6,H-6);c.wp=null;if(OB.le
 
 function think(c){
   c.act='';const night=isNight();
+  if(c.energy<.1&&c.food>.1&&c.water>.15){goRest(c);return} // worn out and fed enough to sleep: bed comes before the walk to the granary
   if(c.water<.2){const wp=waterPt(c);go(c,wp.x,wp.y);c.state='toPond';c.t=14;return}
   if(c.food<.15){
     if(S.foods.length){const f=nearest(S.foods,c);if(dist(f,c)<60){c.tid=f.id;go(c,f.x,f.y);c.state='toFood';c.t=12;return}}
-    if(S.granary>=.5){const hp=homePt();go(c,hp.x+rnd(-6,6),hp.y+rnd(-2,4));c.state='toGranary';c.t=14;return}
+    if(S.granary>=.5){const hp=homePt(c);go(c,hp.x+rnd(-6,6),hp.y+rnd(-2,4));c.state='toGranary';c.t=14;return}
   }
   if(c.energy<.2||(night&&(c.energy<.75||law('curfew')))){
     goRest(c);return;
   }
+  if(rotateOut(c))return; // a tired worker is relieved and sent to bed; another takes the post
   if(careThink(c,true))return; // filthy or bored comes before the comfortable errands: in a big colony those would fill the whole day
   if(c.food<.55){
     if(S.foods.length){const f=nearest(S.foods,c);if(dist(f,c)<45){c.tid=f.id;go(c,f.x,f.y);c.state='toFood';c.t=12;return}}
-    if(S.granary>=.5&&(c.age<ADULT||c.food<.3||S.feast||!S.cr.some(o=>o.job==='courier'&&o!==c))){const hp=homePt();go(c,hp.x+rnd(-6,6),hp.y+rnd(-2,4));c.state='toGranary';c.t=14;return}
+    if(S.granary>=.5&&(c.age<ADULT||c.food<.3||S.feast||!S.cr.some(o=>o.job==='courier'&&o!==c))){const hp=homePt(c);go(c,hp.x+rnd(-6,6),hp.y+rnd(-2,4));c.state='toGranary';c.t=14;return}
   }
   if(c.water<.5){const wp=waterPt(c);go(c,wp.x,wp.y);c.state='toPond';c.t=14;return}
   if(decide(c))return;
@@ -394,9 +396,9 @@ function update(c,dt){
   c.joy=clamp(c.joy+(tgt-c.joy)*dt*.06,0,1);
   if(c.imm>0)c.imm-=dt; // those who have just recovered cannot catch it again for a while, so a crowded colony gets a wave of sickness, not a permanent one
   if(c.sick>0){
-    c.sick-=dt;if(c.sick<=0)c.imm=600;c.hp-=dt*.0015*(S.docN?.4:1);
+    c.sick-=dt;if(c.sick<=0)c.imm=600;c.hp-=dt*.0015*(1-.6*docCover());
     c.spT=(c.spT||0)+dt; // spreading is checked about once a second, which keeps big colonies cheap
-    if(c.spT>=1){const sd=c.spT;c.spT=0;S.cr.forEach(o=>{if(!(o.sick>0)&&!(o.imm>0)&&dist(o,c)<14&&R()<sd*.006*tolF(o)*(S.docN?(law('quarantine')?.15:.35):1))o.sick=90})}
+    if(c.spT>=1){const sd=c.spT;c.spT=0;S.cr.forEach(o=>{if(!(o.sick>0)&&!(o.imm>0)&&dist(o,c)<14&&R()<sd*.006*tolF(o)*(S.docN?1-(1-(law('quarantine')?.15:ui.quar?.18:.35))*docCover():1))o.sick=90})}
     if(c.sick<=0&&R()<.5)addLog(c.name+' is better. They are very tired.')
   }
   if(c.water<.03)c.hp-=dt*.004;
@@ -413,6 +415,7 @@ function update(c,dt){
     if((c.energy>.97&&!isNight())||c.food<.12||c.water<.12){c.state='idle';c.t=0;c.in=0}
     return;
   }
+  if(c.energy<.03&&c.food>.1&&c.water>.12&&!/^(swim|swimOut|toSwim|toSlide)$/.test(c.state)){c.wp=null;c.walk=false;enterRest(c);return} // they drop off wherever they are
   if(lakeUpdate(c,dt))return;
   // someone starving or parched is not pulled into a dance, a gathering, a game or an errand: those wait until they have eaten and drunk
   if((c.water<.12||(c.food<.1&&(S.granary>=.5||S.foods.length)))&&!/^(toFood|toGranary|toPond)$/.test(c.state)){c.state='idle';c.t=0;c.act='';c.wp=null;think(c);return}
@@ -493,7 +496,12 @@ function stayerBuild(instant){
       ['hut',()=>pp0>=popCap()-1||(pp0>=3&&bedShort()>0)],
       ['granary',()=>pp0>10&&n('granary')<Math.floor(pp0/12)],
       ['hut',()=>pp0>=popCap()-1||(pp0>=3&&bedShort()>0)], // beds get two turns in five
-      ['well',()=>pp0>=12&&n('well')<Math.ceil(pp0/25)]];
+      ['well',()=>pp0>=12&&n('well')<Math.ceil(pp0/25)],
+      // washing, play, medicine and storage used to be built only when no bed, field, store or well was short, which in a big colony is never
+      ['bath',()=>pp0>=30&&n('bath')<Math.ceil(pp0/30)],
+      ['play',()=>pp0>=36&&n('play')<Math.ceil(pp0/36)],
+      ['clinic',()=>pp0>=25&&n('clinic')<Math.floor(pp0/25)],
+      ['store',()=>pp0>=30&&n('store')<Math.floor(pp0/40)]];
     const t0=S.bt||0;
     for(let i=0;i<need.length&&!k;i++){const [q,f]=need[(t0+i)%need.length];if(f()&&can(q,1.5)){k=q;S.bt=(t0+i+1)%need.length}}
   }
@@ -738,8 +746,10 @@ const code=k=>S.code.includes(k),law=k=>S.laws.some(l=>l.k===k);
 const stockCap=()=>20+20*S.b.filter(b=>b.t==='granary').length;
 const byId=id=>S.cr.find(x=>x.id===id);
 const kin=(a,b)=>a.par.includes(b.id)||b.par.includes(a.id)||a.par.some(p=>b.par.includes(p));
-function homePt(){
-  const g=S.b.find(b=>b.t==='granary')||S.b.find(b=>b.t==='church');
+function homePt(c){
+  // a creature is sent to the granary nearest to it (everyone used to walk to the first one, which in a big colony meant half of them on the road at any moment)
+  const gs=c&&S.b.length>1?S.b.filter(b=>b.t==='granary'):null;
+  const g=gs&&gs.length>1?gs.reduce((m,b)=>!m||dist(b,c)<dist(m,c)?b:m,null):(S.b.find(b=>b.t==='granary')||S.b.find(b=>b.t==='church'));
   if(g)return {x:g.x,y:g.y+8};
   const h=S.b.filter(b=>b.t==='hut');
   if(h.length)return {x:h.reduce((a,b)=>a+b.x,0)/h.length,y:h.reduce((a,b)=>a+b.y,0)/h.length+8};
@@ -752,9 +762,9 @@ function assignJobs(){
   const church=S.b.some(b=>b.t==='church');
   const nGov=ad.length>=5?Math.min(3,Math.floor(ad.length/5)):0;
   const nPr=church?Math.min(2,1+Math.floor(ad.length/12)):0;
-  const nDoc=ad.length>=5?Math.min(3,Math.max(1,Math.floor(ad.length/8))):0;
+  const nDoc=ad.length>=5?Math.min(Math.max(3,Math.ceil(ad.length/40)),Math.max(1,Math.floor(ad.length/8))):0;
   const nCo=ad.length>=3?Math.max(1,Math.floor(ad.length/4)):0;
-  const pool=ad.filter(c=>!c.priest&&!(c.press>S.time)).sort((a,b)=>(b.age/LD+b.faith*5)-(a.age/LD+a.faith*5)||a.id-b.id);
+  const pool=ad.filter(c=>!c.priest&&!(c.press>S.time)&&!c.off).sort((a,b)=>(b.age/LD+b.faith*5)-(a.age/LD+a.faith*5)||a.id-b.id);
   const set=(n,j)=>{for(let i=0;i<n&&pool.length;i++)pool.shift().job=j};
   const hadGov=S.cr.some(c=>c.job==='gov');
   set(nGov,'gov');set(Math.max(0,nPr-fixed.length),'priest');fixed.forEach(c=>{c.job='priest'});set(nDoc,'doctor');
@@ -814,7 +824,7 @@ function childThink(c){
 function jobThink(c){
   if(S.strikeT>S.time&&c.job!=='doctor'){c.state='hold';c.t=rnd(3,6);return true}
   if(econThink(c)||fishThink(c))return true;
-  const hp=homePt(),ch=S.b.find(b=>b.t==='church');
+  const hp=homePt(c),ch=S.b.find(b=>b.t==='church');
   if(c.job==='farmer'){
     const g=S.b.filter(b=>b.t==='garden'||b.t==='orchard'),t=g.length?pick(g):null;
     if(t)go(c,t.x+rnd(-6,6),t.y+rnd(3,7));else go(c,hp.x+rnd(-30,30),hp.y+rnd(10,30));
@@ -2547,7 +2557,7 @@ function inspect(){
   const w=Object.keys(c.lex).slice(0,4).map(k=>fmt(c.lex[k])+' ('+(meaning(k)==='???'?'?':CONCEPTS[k])+')').join(', ');
   const L=c.want==='leave',win=S.b.some(b=>b.t==='window');
   const html='<h3>'+esc(c.name)+'</h3><div>'+(L?'Wants to cross over.':'Wants to stay and build.')+(c.sick>0?' Sick.':'')+'</div>'
-   +(()=>{const sp=c.spouse?byId(c.spouse):null,kd=c.kids.map(byId).filter(Boolean).map(k=>k.name);return '<div class="mono">Age '+Math.floor(c.age/RD)+' of 90 days · '+(JOBNAME[c.job||'']||'')+' · '+(c.fam?'House of '+esc(c.fam)+' · ':'')+(sp?'Married to '+esc(sp.name):'Unmarried')+(kd.length?' · Children: '+esc(kd.join(', ')):'')+' · Faith '+Math.round(c.faith*100)+'%</div>'})()
+   +(()=>{const sp=c.spouse?byId(c.spouse):null,kd=c.kids.map(byId).filter(Boolean).map(k=>k.name);return '<div class="mono">Age '+Math.floor(c.age/RD)+' of 90 days · '+(c.off?'Off duty, resting':(JOBNAME[c.job||'']||''))+' · '+(c.fam?'House of '+esc(c.fam)+' · ':'')+(sp?'Married to '+esc(sp.name):'Unmarried')+(kd.length?' · Children: '+esc(kd.join(', ')):'')+' · Faith '+Math.round(c.faith*100)+'%</div>'})()
    +bedLine(c)
    +'<div class="mono">'+esc(traitWords(c))+' · likes '+FOODS[c.pf||'berry'].n+'</div>'
    +'<div class="mono">No. '+c.id+' · '+(c.gen?'Generation '+c.gen:'First generation')+' · feels '+feelWord(c)+(c.grp&&groupOf(c.grp)?' · '+esc(groupOf(c.grp).n):'')+'</div>'
@@ -2686,7 +2696,7 @@ $('bHelp').onclick=()=>{
 
 function societyHtml(){
   const ch=S.b.some(b=>b.t==='church'),n=S.cr.length;
-  const cnt={};S.cr.forEach(c=>{const k=c.age<ADULT?'Children':(JOBNAME[c.job]||'Adult')+'s';cnt[k]=(cnt[k]||0)+1});
+  const cnt={};S.cr.forEach(c=>{const k=c.age<ADULT?'Children':c.off?'Off duty':(JOBNAME[c.job]||'Adult')+'s';cnt[k]=(cnt[k]||0)+1});
   const piety=Math.round(S.cr.reduce((a,c)=>a+c.faith,0)/n*100);
   const dayN=Math.floor(S.time/DAY)+1,k=3-(dayN%3);
   let h='<h4>Food</h4><div>Stores: '+Math.floor(S.granary)+' of '+stockCap()+'.'+(S.blight>0?' A blight is on the fields.':'')+'</div>';
@@ -2913,7 +2923,7 @@ function worksHtml(){
   h+='<div>Food '+Math.floor(S.granary)+'/'+stockCap()+bar(S.granary,stockCap())+'</div></div>';
   if(S.cr.length>=10)h+='<p class="mono">Fires burn '+Math.floor(S.cr.length/10)+' wood each night.'+(S.cold?' They were cold last night.':'')+'</p>';
   const cnt={};S.cr.forEach(c=>{if(c.job)cnt[c.job]=(cnt[c.job]||0)+1});
-  h+='<h4>Who does what</h4><p class="mono">'+Object.keys(cnt).map(j=>(JOBNAME[j]||j)+' '+cnt[j]).join(' · ')+(S.cr.some(c=>!c.job)?' · Children '+S.cr.filter(c=>!c.job).length:'')+'</p>';
+  h+='<h4>Who does what</h4><p class="mono">'+Object.keys(cnt).map(j=>(JOBNAME[j]||j)+' '+cnt[j]).join(' · ')+(S.cr.some(c=>c.age<ADULT)?' · Children '+S.cr.filter(c=>c.age<ADULT).length:'')+(S.cr.some(c=>c.off)?' · Off duty, resting '+S.cr.filter(c=>c.off).length:'')+'</p>';
   h+='<h4>Ideas</h4><p class="mono">Banked ideas: '+Math.floor(S.rpb)+(nbuild('research')?'':'. A research hall makes them come faster.')+'</p>';
   TECH.forEach(t=>{
     const st=techState(t);
@@ -3643,6 +3653,19 @@ if(typeof document!=='undefined'){
     try{await navigator.clipboard.writeText(code);mm('Copied. Open the other copy, paste it in the box, and tap Load save code.')}
     catch(e){$('impTa').focus();$('impTa').select();mm('Select the code in the box and copy it, then paste it into the other copy.')}
   };
+  // where the viewer allows it, the colony can be saved to a file on the device: the same save code, in a .txt that "Load from a file" reads back
+  try{if(window.claude&&window.claude.use)window.claude.use('downloads').then(d=>{if(d)$('bSaveFile').hidden=false}).catch(()=>{})}catch(e){}
+  $('bSaveFile').onclick=async()=>{
+    try{
+      const dl=await window.claude.use('downloads');
+      if(!dl){mm('Saving to a file is not available here. Use Copy save code instead.');return}
+      const code=await packSave();
+      const name='dimlings-'+((S.founders||[]).join('-')||'colony')+'-day'+(S.day+1)+'-'+S.cr.length+'.txt';
+      mm('Choose where to keep it…');
+      const r=await dl.save({filename:name,data:new Blob([code],{type:'text/plain'})});
+      mm(r&&r.status==='saved'?'Saved. To bring it back later, tap Load from a file, then Load save code.':'Sent.');
+    }catch(e){mm(e&&e.code==='declined'?'Cancelled. Nothing was saved to a file.':'Saving to a file did not work here. Use Copy save code instead.')}
+  };
   // a save code can also be loaded from a file, so a big colony does not have to be pasted
   $('bFile').onclick=()=>$('impFile').click();
   $('impFile').onchange=async()=>{
@@ -3757,7 +3780,10 @@ function writeSlot(i,json){
     const u=unwrapSave(cur);
     if(u&&u.json&&loadStr(u.json)){if(!lsSet(key+'.prev',cur))lsDel(key+'.prev');ui.prevAt=now}
   }
-  return lsSet(key,wrapSave(json));
+  let ok=lsSet(key,wrapSave(json));
+  if(!ok){lsDel(key+'.prev');ui.prevAt=0;ok=lsSet(key,wrapSave(json))} // out of room: the spare copy is the first thing to give up
+  ui.lsOk=ok;ui.lsLen=json.length;if(ok)ui.lsAt=now;
+  return ok;
 }
 const MIG=[]; // {to:version, fn:S=>void}: run in order on a loaded save older than `to`. Version 2 is the long-standing upgrades inside boot().
 const SVN=()=>MIG.length?MIG[MIG.length-1].to:2;
@@ -3844,9 +3870,11 @@ if(typeof document!=='undefined'&&document.getElementById('spd')){
   $('newKind').onchange=()=>{$('expOpts').hidden=$('newKind').value!=='exp'};
   document.querySelectorAll('#spd button').forEach(b=>{b.onclick=()=>setSpeed(+b.dataset.s)});
   $('newGo').onclick=beginNew;$('newNo').onclick=()=>{ui.newSlot=null;$('newCol').hidden=true};
-  $('move').addEventListener('toggle',()=>{if($('move').open){renderSlots();checkKeep();checkDefault()}});
+  $('move').addEventListener('toggle',()=>{if($('move').open){renderSlots();renderSaveStat();checkKeep();checkDefault()}});
   $('keepGo').onclick=bringBack;
   $('defSet').onclick=setDefault;$('defUse').onclick=useDefault;
+  $('bSaveNow').onclick=saveNow;
+  setInterval(()=>{if($('move').open)renderSaveStat()},4000);
 }
 
 /* The account's spare copy (colony_keep): a colony that was about to be written over. Bringing it back swaps it with the colony you are playing, so neither is lost. */
@@ -3855,9 +3883,7 @@ async function checkKeep(){
   const row=$('keepRow');if(!row)return;row.hidden=true;keepDoc=null;ui.keepSure=0;
   if(!dbRef||ui.slot!==0)return;
   try{
-    const sn=await withTimeout(dbRef.doc(dbBase+'colony_keep').get(),9000);
-    if(!sn.exists)return;
-    const d=sn.data();if(!d||(!d.json&&!d.z))return;
+    const d=await dbGetDoc('colony_keep');if(!d||(!d.json&&!d.z))return;
     keepDoc=d;
     const when=d.t?new Date(d.t).toLocaleDateString(undefined,{month:'short',day:'numeric'}):'';
     $('keepInfo').textContent='Your account is holding another colony: '+(d.pop||'?')+' Dimlings, day '+(d.day||'?')+(when?', last played '+when:'')+'. Bringing it back puts it on this device, and the colony you have now is kept in its place.';
@@ -3870,7 +3896,7 @@ async function bringBack(){
   if(!ui.keepSure){ui.keepSure=1;$('keepGo').textContent='Tap again to swap';return}
   $('keepGo').disabled=true;msg('Bringing it back…');
   try{
-    const json=keepDoc.json||await unpackDb(keepDoc.z),o=json&&loadStr(json);
+    const full=await getColony('colony_keep'),json=full&&full.json,o=json&&loadStr(json);
     if(!o){msg('That copy could not be read.');$('keepGo').disabled=false;return}
     const cur=ser();            // what you have now goes into the spare slot first, and must be kept before anything else happens
     await keepColony(cur,S.t,S);
@@ -3931,6 +3957,29 @@ async function useDefault(){
     lsSet(SLOTS[0],wrapSave(r.doc.json));lsDel(SLOTS[0]+'.prev');
     location.reload();
   }catch(e){ui.noSave=false;info.textContent='That did not work ('+String(e&&e.message||e).slice(0,50)+'). Nothing was changed.';btn.disabled=false;btn.textContent='Open my default colony';ui.defSure=0}
+}
+
+/* What has and has not been saved, in plain words, with a button that saves right now and says how it went. */
+function renderSaveStat(){
+  const el=$('saveStat');if(!el)return;
+  const kb=n=>n>=1e6?(n/1e6).toFixed(1)+' MB':Math.round(n/1e3)+' KB';
+  const ago=t=>{if(!t)return 'not yet';const s=Math.round((Date.now()-t)/1000);return s<90?s+' s ago':Math.round(s/60)+' min ago'};
+  const a='This device: '+(ui.lsOk===false?'out of room, could not save':'saved '+ago(ui.lsAt))+(ui.lsLen?' ('+kb(ui.lsLen)+').':'.');
+  let b;
+  if(!dbRef)b='Account: not connected here, so this colony lives only on this device.';
+  else if(ui.slot!==0)b='Account: only Colony 1 is kept in your account.';
+  else if(ui.cloudHold)b='Account: could not be reached yet, so nothing has been written to it. Still trying.';
+  else if(ui.dbErr)b='Account: the last save failed ('+ui.dbErr.slice(0,60)+'). Trying again.';
+  else b='Account: '+(ui.dbAt?'saved '+ago(ui.dbAt)+(ui.dbParts>1?', in '+ui.dbParts+' pieces':'')+'.':'waiting for the first save.');
+  el.textContent=a+' '+b;
+}
+async function saveNow(){
+  const btn=$('bSaveNow');btn.disabled=true;$('saveStat').textContent='Saving…';
+  try{
+    ui.dbErr='';await saveAll(true);
+    for(let i=0;i<100&&dbBusy;i++)await sleep(200);
+  }catch(e){}
+  renderSaveStat();btn.disabled=false;
 }
 
 /* ---------- Genes: every Dimling carries twelve inherited traits that shape its body and its life ----------
@@ -5250,7 +5299,7 @@ function heedGo(kind){
     if(kind==='come'){go(c,cam.x+VW/2+rnd(-34,34),cam.y+VH*.62+rnd(-10,12));c.state='wander';c.t=6;c.joy=clamp(c.joy+.02,0,1);n++}
     else if(kind==='eat'){
       if(S.foods.length){const f=nearest(S.foods,c);if(dist(f,c)<90){c.tid=f.id;go(c,f.x,f.y);c.state='toFood';c.t=12;n++;return}}
-      if(S.granary>=.5){const hp=homePt();go(c,hp.x+rnd(-6,6),hp.y+rnd(-2,4));c.state='toGranary';c.t=14;n++}
+      if(S.granary>=.5){const hp=homePt(c);go(c,hp.x+rnd(-6,6),hp.y+rnd(-2,4));c.state='toGranary';c.t=14;n++}
     }else if(kind==='sleep'){
       const h=nearest(S.b.filter(b=>b.t==='hut'),c);if(h)go(c,h.x+rnd(-3,3),h.y+5);
       c.state='toRest';c.t=8;n++;
@@ -5583,6 +5632,67 @@ function residentsHtml(b){
   return '<div class="chips">'+o.map(c=>'<button data-a="resident" data-id="'+c.id+'">'+esc(c.name)+(inBed(c)?' zz':'')+'</button>').join('')+'</div>';
 }
 MIG.push({to:9,fn:()=>{S.cr.forEach(c=>{delete c.bed;c.in=0})}});
+/* ---------- Turns and rest, and a plain account of how the colony is doing ---------- */
+/* Past a certain size the colony works in turns. A worker who is getting tired is relieved: they go off duty and to bed, the post is filled at the next
+   roll call (assignJobs leaves the off-duty out), and when they have slept they come back into the pool. Small colonies are unchanged: there every pair
+   of hands is needed, and the old rule (rest at 20%) is enough. */
+const ROTMIN=30;
+function rotateOut(c){
+  if(c.age<ADULT||S.cr.length<ROTMIN||c.priest||c.sick>0)return false;
+  const thr=.3+(c.id%7)*.02; // not everyone tires out at the same moment
+  if(c.job&&c.energy<thr){
+    c.off=1;c.job='';S.jobT=Math.min(S.jobT||0,4);S.relieved=(S.relieved||0)+1;
+    if(!S.rotSeen){S.rotSeen=1;addLog('There are enough of them now that they take turns. When a worker gets tired, someone rested takes their place and they go to bed.')}
+  }
+  if(c.off){
+    if(c.energy<.85&&c.food>.1&&c.water>.15){goRest(c);return true}
+    c.off=0;S.jobT=Math.min(S.jobT||0,4); // rested: back into the pool for the next roll call
+  }
+  return false;
+}
+// how much of the colony's need for doctors is covered (one doctor for every forty of them)
+const docCover=()=>S.docN?Math.min(1,S.docN/Math.max(1,Math.ceil(S.cr.length/40))):0;
+
+/* In a crowded colony a sickness spreads faster than it passes, unless the sick are kept apart. When the doctors are at least half of what the colony needs and
+   more than one in fifty is sick, they do that on their own (the council can still make it a law, which is stricter). */
+{const _a=assignJobs;assignJobs=function(){
+  _a();
+  const was=ui.quar;
+  ui.quar=S.cr.length>=60&&docCover()>=.5&&S.cr.filter(c=>c.sick>0).length>S.cr.length*.02;
+  if(ui.quar&&!was&&!S.quarSeen){S.quarSeen=1;addLog('Sickness was spreading faster than it passed. The doctors began keeping the sick apart from the healthy.')}
+}}
+function healthStats(){
+  const n=Math.max(1,S.cr.length),cnt=f=>S.cr.filter(f).length;
+  const nb=k=>S.b.filter(b=>b.t===k&&!b.site).length;
+  const s={n,mood:S.cr.reduce((a,c)=>a+c.joy,0)/n,
+    hungry:cnt(c=>c.food<.2),thirsty:cnt(c=>c.water<.2),tired:cnt(c=>c.energy<.2),dirty:cnt(c=>c.clean<.2),bored:cnt(c=>c.fun<.2),lonely:cnt(c=>c.soc<.2),sick:cnt(c=>c.sick>0),
+    off:cnt(c=>c.off),beds:S.b.reduce((a,b)=>a+(b.site?0:(BEDS[b.t]||0)),0),
+    food:S.granary/Math.max(1,stockCap()),pond:S.pond};
+  s.short=[];
+  const want=(lab,have,need)=>{if(have<need)s.short.push(lab+' '+have+' of '+need)};
+  want('beds',s.beds,n);want('wells',nb('well'),Math.ceil(n/25));want('granaries',nb('granary'),Math.floor(n/12));
+  want('baths',nb('bath'),Math.ceil(n/30));want('playgrounds',nb('play'),Math.ceil(n/36));want('clinics',nb('clinic'),Math.floor(n/25));
+  if(n>=5)want('doctors',S.docN||0,Math.ceil(n/40));
+  const r=k=>s[k]/n;
+  s.verdict=r('hungry')+r('thirsty')<.05&&r('tired')<.1&&s.mood>=.6&&r('sick')<.05?'Thriving'
+    :r('hungry')<.15&&r('thirsty')<.15&&s.food>.15&&s.mood>=.4?'Self-sustaining'
+    :r('hungry')<.35&&r('thirsty')<.35?'Strained':'Struggling';
+  const worst=[['hungry','hungry'],['thirsty','thirsty'],['tired','too tired to carry on'],['dirty','dirty'],['bored','bored'],['sick','sick'],['lonely','lonely']].sort((a,b)=>r(b[0])-r(a[0]))[0];
+  s.worst=r(worst[0])>=.1?Math.round(r(worst[0])*100)+'% of them are '+worst[1]:'';
+  return s;
+}
+function healthHtml(){
+  if(ui.hc&&ui.hc.s===S&&performance.now()-ui.hc.t<2500)return ui.hc.h; // steady between refreshes, so the panel is not rebuilt every frame
+  const s=healthStats(),pc=v=>Math.round(v*100)+'%';
+  let h='<h4>Colony health</h4><div><b>'+s.verdict+'</b>'+(s.worst?'. '+s.worst+'.':'.')+'</div>';
+  h+='<div class="mono">Mood '+pc(s.mood)+' · Hungry '+s.hungry+' · Thirsty '+s.thirsty+' · Tired '+s.tired+' · Dirty '+s.dirty+' · Bored '+s.bored+' · Lonely '+s.lonely+' · Sick '+s.sick+'</div>';
+  h+='<div class="mono">Food stores '+pc(s.food)+' · Pond '+pc(s.pond)+' · Beds '+Math.min(s.beds,s.n)+' of '+s.n+(S.cr.length>=ROTMIN?' · Off duty resting '+s.off:'')+'</div>';
+  if(s.short.length)h+='<div class="mono" style="color:var(--rose)">Short of: '+s.short.join(', ')+'.</div>';
+  else h+='<div class="mono">Nothing is short for a colony this size.</div>';
+  ui.hc={s:S,t:performance.now(),h};
+  return h;
+}
+{const _c=censusHtml;censusHtml=function(){return healthHtml()+_c()}}
 
 let dbDoc=null,dbRef=null,dbBase='',lastDb=0,dbBusy=false,hiddenAt=0,buildSig='';
 /* Asking the account for the colony gives a verdict, never just "nothing": off (not signed in / not available), none (asked and it is empty),
@@ -5596,11 +5706,9 @@ async function initDb(){
     const db=await window.claude.use('db');
     if(!db)return {off:1};
     dbRef=db;dbBase='data/users/'+id+'/';dbDoc=db.doc(dbBase+'colony');
-    const snap=await dbDoc.get();
-    if(!snap.exists)return {none:1};
-    const d=snap.data();
-    if(d&&!d.json&&d.z){const j=await unpackDb(d.z);if(!j)return {err:1};d.json=j}
-    return d&&d.json?{doc:d}:{err:1};
+    const d=await getColony('colony');
+    if(!d)return {none:1};
+    return d.json?{doc:d}:{err:1};
   }catch(e){return {err:1}}
 }
 const sleep=ms=>new Promise(r=>setTimeout(r,ms));
@@ -5641,12 +5749,40 @@ async function unpackDb(b64){
   }catch(e){return null}
 }
 const withTimeout=(p,ms)=>Promise.race([p,new Promise((_,rj)=>setTimeout(()=>rj(new Error('timed out')),ms))]);
+/* The account allows 256 KiB per document, and a colony of a few hundred Dimlings is bigger than that even squeezed. So a big colony is cut into pieces:
+   the first piece stays in the main document (with n = how many pieces and g = which set), the others go in <name>_<g><i>. A new save writes the OTHER set
+   first and only then points the main document at it, so a save that is cut off halfway never damages the one before it. A small colony is one plain document. */
+const PIECE=170000;
+const dbSetDoc=(name,d)=>withTimeout(dbRef.doc(dbBase+name).set(d),20000);
+async function dbGetDoc(name){const sn=await withTimeout(dbRef.doc(dbBase+name).get(),20000);return sn.exists?sn.data():null}
+ui.gen=ui.gen||{};
+async function getColony(name){
+  const d=await dbGetDoc(name);if(!d)return null;
+  ui.gen[name]=d.g||'';
+  if(d.n>1){
+    const ps=await Promise.all(Array.from({length:d.n-1},(_,k)=>dbGetDoc(name+'_'+d.g+(k+1))));
+    if(ps.some(p=>!p||!p.z))return {bad:1};
+    d.z=d.z+ps.map(p=>p.z).join('');
+  }
+  if(!d.json&&d.z){const j=await unpackDb(d.z);if(!j)return {bad:1};d.json=j}
+  return d;
+}
+async function putColony(name,meta,str){
+  if(str.length<120000)return dbSetDoc(name,Object.assign({json:str},meta));
+  const z=await packDb(str);
+  if(!z){if(str.length>=200000)throw new Error('too big to save');return dbSetDoc(name,Object.assign({json:str},meta))}
+  if(z.length<=200000){ui.gen[name]='';ui.dbParts=1;ui.dbBytes=z.length;return dbSetDoc(name,Object.assign({z},meta))}
+  if(ui.gen[name]===undefined){try{const m=await dbGetDoc(name);ui.gen[name]=m&&m.g||''}catch(e){ui.gen[name]=''}}
+  const g=ui.gen[name]==='a'?'b':'a',n=Math.ceil(z.length/PIECE),puts=[];
+  for(let i=1;i<n;i++)puts.push(dbSetDoc(name+'_'+g+i,{z:z.slice(i*PIECE,(i+1)*PIECE)}));
+  await Promise.all(puts);
+  await dbSetDoc(name,Object.assign({z:z.slice(0,PIECE),n,g},meta));
+  ui.gen[name]=g;ui.dbParts=n;ui.dbBytes=z.length;
+}
 // the account's spare copy: a colony that was about to be written over stays here, and Colonies -> "Bring back" can return it
 async function keepColony(str,t,o){
-  const z=await packDb(str),meta={pop:o.cr.length,day:(o.day|0)+1,t:t||o.t||Date.now(),kept:Date.now(),sum:fnv(str)};
-  const doc=z?Object.assign({z},meta):Object.assign({json:str},meta);
-  if(!z&&str.length>=200000)throw new Error('too big to keep');
-  await withTimeout(dbRef.doc(dbBase+'colony_keep').set(doc),12000);
+  const meta={pop:o.cr.length,day:(o.day|0)+1,t:t||o.t||Date.now(),kept:Date.now(),sum:fnv(str)};
+  await putColony('colony_keep',meta,str);
 }
 let dbAgain=false,lastSoon=-1e9,soonT=0;
 async function dbPush(str0,t0){
@@ -5666,9 +5802,8 @@ async function dbPush(str0,t0){
       }
       ui.remoteSafe=true;
     }
-    if(str.length<120000)doc.json=str;else{const z=await packDb(str);if(z)doc.z=z;else doc.json=str}
-    await withTimeout(dbDoc.set(doc),9000);
-    ui.dbErr='';$('saveNote').textContent='Saved to your account. Your colony keeps living between visits.';
+    await putColony('colony',doc,str);
+    ui.dbErr='';ui.dbAt=Date.now();$('saveNote').textContent='Saved to your account. Your colony keeps living between visits.';
   }catch(e){
     ui.dbErr=String(e&&e.message||e);lastDb=Date.now()-45000; // try again in about fifteen seconds
     $('saveNote').textContent='The cloud copy could not be saved ('+ui.dbErr.slice(0,60)+'). This device still has your colony.';
@@ -5678,8 +5813,8 @@ async function dbPush(str0,t0){
 }
 // the account could not be read when the game opened, so this colony is only on this device: keep asking, and if the earlier colony turns up, bring it back
 async function cloudRetry(n){
-  if(!ui.cloudHold||n>40||!S)return;
-  await sleep(15000);
+  if(!ui.cloudHold||!S)return;
+  await sleep(n>40?60000:15000); // after ten minutes of trying, keep going once a minute rather than giving up for good
   const r=await askDb(12000);
   if(r.off){ui.cloudHold=false;return}
   if(r.err){return cloudRetry(n+1)}
@@ -5699,7 +5834,7 @@ async function cloudRetry(n){
 async function saveAll(force){
   if(ui.noSave)return;
   const str=ser();const lsOk=writeSlot(ui.slot||0,str);
-  if(!lsOk&&!dbDoc)$('saveNote').textContent='This browser is refusing to save. Your colony will be lost if you close the page.';
+  if(!lsOk)$('saveNote').textContent=dbDoc&&(ui.slot||0)===0?'This device has run out of room to keep your colony ('+Math.round(str.length/1000)+' KB). It is still being saved to your account.':'This browser is refusing to save. Your colony will be lost if you close the page. Copy a save code (Colonies, backup and moving) to keep it.';
   if(dbDoc&&(ui.slot||0)===0&&(force||Date.now()-lastDb>60000))dbPush(str);
 }
 // anything you press is saved a moment later (here and in your account), so choosing something and closing the page straight away keeps it
